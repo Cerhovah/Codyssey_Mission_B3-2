@@ -25,11 +25,11 @@ def options(argv):
     parser.add_argument("--why", default="", help="변경 이유 (선택)")
     parser.add_argument("--model", "-model", choices=MODELS, default=MODELS[0], help="OpenAI 모델")
     parser.add_argument("--temperature", "-temperature", type=float, default=0.2, help="무작위성 0~2")
-    parser.add_argument("--max-tokens", "-max-tokens", type=int, default=800, help="출력 토큰 한도")
+    parser.add_argument("--max-tokens", "-max-tokens", type=int, default=800, help="출력 토큰 한도 1~128000")
     parser.add_argument("--convention", choices=["default", "team"], default="default", help="제목 규칙")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--safe-mode", "-safe-mode", action="store_true", default=True, help="개인정보와 규모 보호")
-    group.add_argument("--no-safe-mode", action="store_false", dest="safe_mode", help="추가 보호 끄기")
+    group.add_argument("--no-safe-mode", action="store_false", dest="safe_mode", default=argparse.SUPPRESS, help="추가 보호 끄기")
     parser.add_argument("--max-files", type=int, default=10, help="안전 모드 파일 수")
     parser.add_argument("--max-lines", type=int, default=200, help="안전 모드 전체 diff 줄 수")
     parser.add_argument("--dry-run", action="store_true", help="전송 없이 범위만 확인")
@@ -69,7 +69,7 @@ def prepare(args):
     for reason, count in Counter(reasons).items():
         info(f"{reason} 제외 {count}개")
     if not files:
-        info("분석 가능한 파일이 없습니다.")
+        info("분석 가능한 파일이 없습니다. 파일 0개 · 전체 0줄 · 마스킹 0건")
         return None
 
     def encode(data):
