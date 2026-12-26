@@ -16,14 +16,14 @@ def clean(value):
 
 def title(value, maximum, team):
     text = clean(value)
-    if team and not re.fullmatch(r"(feat|fix|docs): .*[가-힣].*", text):
-        raise ValueError("팀 제목은 feat: / fix: / docs: 와 한국어 요약이 필요합니다.")
     if len(text) > maximum:
         prefix = text[:maximum - 1]
         word_end = text.rfind(" ", 0, maximum)
         if word_end > len("docs: "):
             prefix = text[:word_end]
         text = prefix.rstrip() + "…"
+    if team and not re.fullmatch(r"(feat|fix|docs): .*[가-힣].*", text):
+        raise ValueError("팀 제목은 feat: / fix: / docs: 와 한국어 요약이 필요합니다.")
     return text
 
 
@@ -37,6 +37,10 @@ def bullets(values, section):
         line = re.sub(r"^[-*•](?:\s+|$)", "", clean(value))
         if not line:
             raise ValueError(f"{section}에 빈 불릿이 있습니다.")
+        if section == "how_to_test" and "→" in line:
+            condition, expected = line.split("→", 1)
+            if not condition.strip() or not expected.strip():
+                raise ValueError("테스트 조건과 기대 결과가 모두 필요합니다.")
         result.append("- " + line)
     return "\n".join(result)
 

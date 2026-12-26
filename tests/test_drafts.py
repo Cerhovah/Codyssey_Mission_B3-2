@@ -57,3 +57,10 @@ class DraftTests(unittest.TestCase):
         response["choices"][0]["message"]["refusal"] = "no"
         with self.assertRaises(ValueError):
             parse_response(json.dumps(response))
+
+    def test_empty_test_condition_or_result(self):
+        for line in ("긴 금액 → ", "→ 정상 처리"):
+            draft = parse_response(answer())
+            draft["pr"]["how_to_test"] = [line]
+            with self.assertRaises(ValueError):
+                render(draft, "pr", False)

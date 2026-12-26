@@ -87,3 +87,24 @@ class SafetyTests(GitCase):
             expected = (7, 200, 400, 0, 0) if mode == "ON" else (12, 360, 360, 360, 0)
             self.assertEqual(result, expected)
             self.assertEqual(self.data["partial"], mode == "ON")
+
+    def test_ten_file_default_after_exclusion(self):
+        for number in range(11):
+            self.write(f"test{number:02}.txt", "한 줄\n")
+        self.write(".env.local", "이 파일은 포함하지 않습니다")
+        git("add", "-f", ".")
+        self.cli("both")
+        self.assertEqual(len(self.files), 10)
+        self.assertTrue(self.data["partial"])
+        self.assertIn("보호 파일 제외 1개", self.err)
+        self.assertIn("파일 1개", self.err)
+
+    def test_secrets_in_paths_and_why_even_when_off(self):
+        token = "sk-" + "mock123456789"
+        self.write(f"{token}.txt", "예시\n")
+        git("add", ".")
+        for flag in ("--safe-mode", "--no-safe-mode"):
+            self.cli("pr", flag, "--why", "Bearer " + token)
+            self.assertNotIn(token, str(self.data) + self.err)
+            self.assertIn("[가림]", self.files[0]["path"])
+            self.assertIn("[가림]", self.data["why"])

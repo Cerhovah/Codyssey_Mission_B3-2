@@ -9,24 +9,22 @@ from changes import read_patch
 MAX_CHARS = 24_000
 MASK = "[가림]"
 SENSITIVE = re.compile(
-    r"^(\.env.*|\.netrc|\.npmrc|\.pypirc|\.git-credentials|id_(rsa|dsa|ecdsa|ed25519).*"
-    r"|.*(credential|secret|private[_-]?key|service[_-]?account|api[_-]?key).*"
-    r"|.*\.(pem|key|p12|pfx|crt|cer|der|jks|p7b|p7c|ppk))$",
+    r"^(\.env.*|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.ssh|\.aws|id_(rsa|dsa|ecdsa|ed25519).*"
+    r"|(auth|tokens?|keys?)([.].*)?|.*(credential|secret|private[_-]?key|service[_-]?account|api[_-]?key).*"
+    r"|.*\.(pem|key|p12|pfx|crt|cer|der|jks|p7b|p7c|ppk|p8))$",
     re.I,
 )
 BINARY = (".png", ".jpg", ".jpeg", ".gif", ".pdf", ".zip", ".gz", ".exe", ".webp")
 SECRETS = [
     re.compile(r"(?i)\bbearer\s+[^\s\"',;]+"),
     re.compile(
-        r"""(?ix)(?:api[_-]?key|password|passwd|pwd|token|secret)["']?\s*[:=]\s*"""
+        r"""(?ix)(?:api[_ -]?key|password|passwd|pwd|token|secret)["']?\s*[:=]\s*"""
         r"""(?:"[^"\n]*"|'[^'\n]*'|[^\s,;]+)"""
     ),
     re.compile(r"(?:sk-|gh[pousr]_|github_pat_|AIza|AKIA)[\w-]{8,}"),
 ]
-PERSONAL = [
-    re.compile(r"[\w.%+-]+@[\w.-]+\.[a-zA-Z]{2,}"),
-    re.compile(r"(?<!\d)(?:\+?\d{1,3}[-. ]?)?\(?\d{2,4}\)?[-. ]?\d{3,4}[-. ]?\d{4}(?!\d)"),
-]
+EMAIL = re.compile(r"[\w.%+-]+@[\w.-]+\.[a-zA-Z]{2,}")
+PHONE = re.compile(r"(?<!\d)(?:\+?\d{1,3}[-. ]?)?\(?\d{2,4}\)?[-. ]?\d{3,4}[-. ]?\d{4}(?!\d)")
 
 
 def mask(text, safe):
@@ -36,13 +34,16 @@ def mask(text, safe):
     for pattern in SECRETS:
         text = pattern.sub(MASK, text)
     if safe:
-        for pattern in PERSONAL:
-            text = pattern.sub(MASK, text)
+        if "@" in text:
+            text = EMAIL.sub(MASK, text)
+        text = PHONE.sub(MASK, text)
     return text
 
 
 def exclusion(change):
     for path in (change.path, change.old_path):
+        if re.search(r"[\udc80-\udcff]", path):
+            return "해석할 수 없는 경로"
         if any(SENSITIVE.fullmatch(part) for part in PurePosixPath(path).parts):
             return "보호 파일"
         if path.lower().endswith(BINARY):
