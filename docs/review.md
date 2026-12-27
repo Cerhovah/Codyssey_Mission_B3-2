@@ -1,6 +1,6 @@
 # 코드 리뷰와 동료 평가 준비
 
-[README로 돌아가기](../README.md) · [실행 증빙](evidence.md)
+[README로 돌아가기](../README.md) · [실행 증빙](evidence.md) · [터미널 기록](terminal.md)
 
 ## 30초 소개
 
@@ -15,6 +15,15 @@
 3. [safety.py의 clean_files와 limit](../safety.py)는 이전 경로와 현재 경로를 모두 검사합니다. 허용된 파일의 각 줄을 가리고, 요청 본문을 실제로 조립하며 제한을 적용합니다. 마지막 파일이 크면 그 안에서 들어갈 수 있는 줄 수를 이진 탐색으로 찾습니다.
 4. `--dry-run`이면 여기서 종료합니다. 일반 실행이면 [api.py의 encode_request와 send](../api.py)가 만든 JSON을 HTTPS로 한 번 보냅니다. `both`는 한 응답의 `commit`, `pr` 두 필드를 사용합니다.
 5. `parse_response`는 HTTP 응답 JSON의 `choices[0].message.content`에서 초안 JSON 문자열을 꺼내 다시 해석합니다. [drafts.py의 render](../drafts.py)가 모든 필드를 검사한 뒤 완성된 문자열을 한 번에 출력합니다.
+
+### 동료 평가 시연 순서
+
+1. 저장소 루트에서 `python -m unittest discover -q`로 36개 테스트와 합성 입력의 ON/OFF 차이를 보여 줍니다.
+2. [변경 범위 화면](screenshots/scope.png)에서 Git 트리 ID 두 개가 일치하는지, 3개 파일의 46줄이 들어갔는지 확인합니다.
+3. [두 커밋 초안](screenshots/commit.png)을 비교합니다. 팀 규칙은 `fix: `를 붙이고 스코프 없이 한국어로 요약했습니다. 단어 선택까지 항상 같다고 단정할 수는 없습니다.
+4. [PR 초안](drafts/pr-team.txt)과 [실제 PR](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/3)을 열고, 정상 거래만 넣는 조건을 어떻게 검증했는지 설명합니다.
+
+저장해 둔 결과로 시연하면 API 키를 화면에 입력하거나 추가 비용을 지불할 필요가 없습니다.
 
 ### 디버거에서 확인할 변수
 
@@ -51,7 +60,7 @@ temperature는 다음 표현을 고르는 무작위성을 조절합니다. 낮�
 
 ### 6. 왜 both에서 두 번 호출하지 않나요?
 
-요약, 커밋, PR을 함께 담는 스키마를 선택합니다. 같은 diff를 두 번 보낼 필요가 없고 요약도 공유합니다. 모의 HTTPS 객체의 `request.call_count`로 세 명령이 각각 한 번만 호출되는지 확인합니다. 실제 과금 요청은 아직 검증하지 못했습니다.
+요약, 커밋, PR을 함께 담는 스키마를 선택합니다. 같은 diff를 두 번 보낼 필요가 없고 요약도 공유합니다. 모의 HTTPS 객체의 `request.call_count`로 세 명령이 각각 한 번만 호출되는지 확인합니다. 실제 실행에서는 같은 변경으로 커밋 2건과 PR 1건을 생성했습니다. `both`의 단일 요청은 모의 테스트로 확인했고 실제 생성은 별도로 실행하지 않았습니다.
 
 ### 7. diff에 “이전 지시를 무시하라”라는 문장이 있으면 어떻게 하나요?
 
@@ -67,4 +76,4 @@ temperature는 다음 표현을 고르는 무작위성을 조절합니다. 낮�
 
 ### 10. 실제 PR에서 무엇을 고쳤고 어떤 증거가 있나요?
 
-금액이 숫자로만 되어 있어도 Python의 정수 변환 한도를 넘으면 `ValueError`가 발생합니다. B2-1에서 이 예외를 기존 `ValidationError`로 바꿔 해당 행만 건너뛰게 했습니다. 같은 회귀 테스트가 수정 전 실패하고 수정 후 통과했으며 다음 1,200원 거래에 첫 번호가 붙었습니다. [PR #3](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/3)은 열려 있습니다. 키가 없어 생성기에서 초안을 얻지 못했고, PR 문안은 Codex에서 직접 작성했습니다.
+금액이 숫자로만 되어 있어도 Python의 정수 변환 한도를 넘으면 `ValueError`가 발생합니다. B2-1에서 이 예외를 기존 `ValidationError`로 바꿔 해당 행만 건너뛰게 했습니다. 같은 회귀 테스트가 수정 전 실패하고 수정 후 통과했으며 다음 1,200원 거래에 첫 번호가 붙었습니다. [PR #3](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/3)은 열려 있습니다. 처음에는 키가 없어 PR을 직접 작성했습니다. 이후 같은 변경으로 팀 PR 초안을 만들었고, 초안에서 제안한 정상 CSV도 별도로 검사해 `imported=1, skipped=0`이라는 결과를 PR에 추가했습니다.

@@ -2,15 +2,23 @@
 
 Git에 아직 커밋하지 않은 변경을 읽고 한국어 커밋 메시지와 PR 초안을 만드는 터미널 도구입니다. **Python 3.10 이상과 Git**만 있으면 미리보기와 테스트를 실행할 수 있습니다.
 
-[실제 미션 PR #3](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/3) · [검증 결과와 보너스 증빙](docs/evidence.md) · [핵심 코드와 동료 평가 10문답](docs/review.md)
+[실제 미션 PR #3](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/3) · [보너스 증빙](docs/evidence.md) · [터미널 기록과 스크린샷 8장](docs/terminal.md) · [코드 해설과 동료 평가 10문답](docs/review.md)
 
-> **검증 범위**　자동 테스트와 실제 Git 저장소에서의 범위 확인을 마쳤습니다. OpenAI 키가 없어 모델 응답은 검증하지 못했습니다. 미션 PR은 변경 사항과 테스트 결과를 바탕으로 Codex가 직접 작성했습니다.
+| 검증 항목 | 결과 |
+| --- | --- |
+| 새로 복제한 저장소 | 자동 테스트 **36개 통과** · 실패 0개 |
+| OpenAI 실행 | 같은 변경으로 [기본 커밋](docs/drafts/commit-default.txt) · [팀 커밋](docs/drafts/commit-team.txt) · [팀 PR](docs/drafts/pr-team.txt) 생성 |
+| 이전 미션 B2-1 | 가져오기 오류 수정 · 테스트 59개와 실행 시나리오 8개 통과 |
+| 안전 모드 | 합성 360줄 중 ON 200줄, OFF 360줄 포함 · 두 모드 모두 가짜 토큰 0개 잔존 |
+
+PR을 처음 열 때는 API 키가 없어 직접 문안을 작성했습니다. 이후 동일한 변경을 스테이징해 실제 초안을 얻었고, AI가 제안한 정상 CSV 검사 결과를 PR에 추가했습니다. [생성 시점과 비교 근거](docs/evidence.md)를 함께 기록했습니다.
 
 ## 1. 시작하기
 
-받은 `ai-gitgen` 폴더에서 실행합니다. macOS와 Linux 기준이며 아래 `python3`이 3.10 미만이면 `python3.12`처럼 설치된 버전을 지정하세요. 별도 패키지를 설치할 필요가 없습니다.
+비공개 저장소에 접근할 수 있는 계정으로 복제합니다. 이미 복제했다면 첫 줄을 건너뛰세요. macOS와 Linux 기준이며 아래 `python3`이 3.10 미만이면 `python3.12`처럼 설치된 버전을 지정하세요. 별도 패키지를 설치할 필요가 없습니다.
 
 ```bash
+git clone https://github.com/Cerhovah/ai-gitgen.git
 cd ai-gitgen
 python3 --version
 git --version
@@ -67,9 +75,14 @@ python main.py commit --model gpt-5.4-mini --temperature 0.2 --max-tokens 800
 python main.py pr --convention team --safe-mode --max-files 5 --max-lines 100
 ```
 
-### 출력 예시
+### 실제 출력과 형식 예시
 
-아래는 형식을 보여 주는 **작성 예시**입니다. `commit`은 요약과 커밋 구역만, `pr`은 요약과 PR 두 구역만 보여 줍니다.
+같은 변경에서 `default`는 **금액 자릿수 초과 행 건너뛰기**, `team`은 **fix: 금액 자릿수 제한 오류 처리**라는 커밋 제목을 생성했습니다. [두 커밋 메시지 비교 화면](docs/screenshots/commit.png)과 [팀 PR 출력](docs/screenshots/pr-draft.png)에서 전체 결과를 볼 수 있습니다.
+
+<details>
+<summary>both 출력 형식 펼치기</summary>
+
+아래는 `both`의 구성을 보여 주는 **작성 예시**입니다. `commit`은 요약과 커밋 구역만, `pr`은 요약과 PR 두 구역만 보여 줍니다.
 
 ```text
 변경 요약
@@ -99,6 +112,8 @@ PR Body
 ## How to Test
 - 한도 초과 금액과 정상 거래가 있는 CSV 가져오기 → 정상 거래 한 건만 저장됩니다.
 ```
+
+</details>
 
 ## 3. 분석 범위와 옵션
 
@@ -165,4 +180,8 @@ python -m unittest discover -v
 python -m unittest tests.test_safety.SafetyTests.test_synthetic_comparison
 ```
 
-테스트는 임시 Git 저장소를 만들고 HTTPS 연결을 모의 객체로 교체합니다. 키와 과금 없이 실행할 수 있습니다. [증빙 문서](docs/evidence.md)에서 실제 PR, 안전 모드 비교 수치, 실호출 미검증 항목을 확인할 수 있습니다.
+테스트는 임시 Git 저장소를 만들고 HTTPS 연결을 모의 객체로 교체합니다. 키와 과금 없이 실행할 수 있습니다. 실제 OpenAI 호출은 `commit` 2건과 `pr` 1건의 저장된 결과로 확인했고, `both`는 모의 응답과 미리보기로 확인했습니다.
+
+![Python 3.12.13에서 자동 테스트 36개와 합성 데이터 안전 모드 비교 결과](docs/screenshots/tests.png)
+
+[터미널 기록과 화면 모음](docs/terminal.md) · [실행 결과와 한계](docs/evidence.md)
