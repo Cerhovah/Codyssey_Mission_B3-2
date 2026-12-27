@@ -1,21 +1,61 @@
-# ai-gitgen
+<h1 align="center">ai-gitgen</h1>
 
-Git에 아직 커밋하지 않은 변경을 읽고 한국어 커밋 메시지와 PR 초안을 만드는 터미널 도구입니다. **Python 3.10 이상과 Git**만 있으면 미리보기와 테스트를 실행할 수 있습니다.
+<p align="center">
+  <strong>커밋 직전의 변경을 읽고, 한국어 커밋 메시지와 PR 초안을 한 번에 만듭니다.</strong><br>
+  Python 3.10+ &nbsp;·&nbsp; 표준 라이브러리 &nbsp;·&nbsp; 안전 모드 기본 적용
+</p>
 
-[실제 미션 PR #3](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/3) · [보너스 증빙](docs/evidence.md) · [터미널 기록과 스크린샷 8장](docs/terminal.md) · [코드 해설과 동료 평가 10문답](docs/review.md)
+<p align="center">
+  <a href="#swift-자동-시연">Swift 자동 시연</a> &nbsp;·&nbsp;
+  <a href="#1-빠른-시작">빠른 시작</a> &nbsp;·&nbsp;
+  <a href="#2-명령어">명령어</a> &nbsp;·&nbsp;
+  <a href="docs/evidence.md">과제 증빙</a> &nbsp;·&nbsp;
+  <a href="docs/review.md">리뷰 10문답</a>
+</p>
 
-| 검증 항목 | 결과 |
+## Swift 자동 시연
+
+macOS에서 저장소의 **`Demo.command`를 더블클릭**하거나 아래 명령을 실행하세요. 처음이라면 [빠른 시작](#1-빠른-시작)에서 저장소부터 복제하세요.
+
+```bash
+./Demo.command
+```
+
+준비가 끝나면 명령과 결과가 **5초마다** 바뀝니다. 8단계에 약 40초가 걸리고 마지막 화면에서 멈춥니다. 토론할 때는 **스페이스바**를 누르세요. 다시 누르면 남은 시간부터 이어집니다.
+
+![ai-gitgen Swift 시연 창에서 실행 명령과 결과, 단계 목록, 일시정지와 남은 시간을 보여 주는 화면](docs/swift-demo.png)
+
+| 동작 | 조작 |
 | --- | --- |
-| 새로 복제한 저장소 | 자동 테스트 **36개 통과** · 실패 0개 |
-| OpenAI 실행 | 같은 변경으로 [기본 커밋](docs/drafts/commit-default.txt) · [팀 커밋](docs/drafts/commit-team.txt) · [팀 PR](docs/drafts/pr-team.txt) 생성 |
-| 이전 미션 B2-1 | 가져오기 오류 수정 · 테스트 59개와 실행 시나리오 8개 통과 |
-| 안전 모드 | 합성 360줄 중 ON 200줄, OFF 360줄 포함 · 두 모드 모두 가짜 토큰 0개 잔존 |
+| 일시정지 · 이어보기 | <kbd>Space</kbd> 또는 가운데 버튼 |
+| 이전 · 다음 단계 | <kbd>←</kbd> <kbd>→</kbd> 또는 양쪽 화살표 |
+| 특정 단계로 이동 | 왼쪽 목록에서 선택 |
+| 처음으로 이동 | <kbd>R</kbd> 또는 처음으로 버튼 |
+| 끝난 뒤 다시 재생 | <kbd>Space</kbd> 또는 다시 보기 버튼 |
 
-PR을 처음 열 때는 API 키가 없어 직접 문안을 작성했습니다. 이후 동일한 변경을 스테이징해 실제 초안을 얻었고, AI가 제안한 정상 CSV 검사 결과를 PR에 추가했습니다. [생성 시점과 비교 근거](docs/evidence.md)를 함께 기록했습니다.
+일시정지 중에 다른 단계로 이동해도 멈춘 상태가 유지됩니다. 새 단계는 다시 5초부터 시작합니다. [단계별 토론 질문](docs/review.md#동료-평가-시연-순서)도 준비했습니다.
 
-## 1. 시작하기
+<details>
+<summary><strong>시연하는 명령과 결과의 출처</strong> · API 키와 네트워크 없이 실행</summary>
 
-비공개 저장소에 접근할 수 있는 계정으로 복제합니다. 이미 복제했다면 첫 줄을 건너뛰세요. macOS와 Linux 기준이며 아래 `python3`이 3.10 미만이면 `python3.12`처럼 설치된 버전을 지정하세요. 별도 패키지를 설치할 필요가 없습니다.
+[Swift 프로그램](demo/Showcase.swift)은 시작할 때 [8단계 명령 목록](demo/Playback.swift)을 읽고 결과를 준비합니다. 실제로 실행한 명령, 모의 응답, 이전에 저장한 API 출력을 화면 오른쪽 위에서 구분합니다. 이동하거나 다시 재생할 때는 준비해 둔 결과를 사용합니다.
+
+| 순서 | 보여 주는 내용 | 결과를 얻는 방법 |
+| --- | --- | --- |
+| 01–02 | 스테이징 우선 선택, 파일 제외, 7줄 중 3줄만 포함 | [임시 저장소](tests/demo_sample.py)에서 Python CLI의 `--dry-run` 실행 |
+| 03–05 | 기본 커밋, 팀 커밋, PR 제목과 본문 | 같은 B2-1 변경으로 생성해 둔 [실제 응답 3개](docs/drafts) 표시 |
+| 06 | `both`로 커밋과 PR을 한 번에 출력 | 임시 저장소에서 HTTPS 연결을 모의 객체로 교체해 실행 |
+| 07–08 | 안전 모드 비교, 전체 테스트 | 합성 데이터 검사와 `unittest` 실행 |
+
+01·02·06의 `python -m tests.demo_sample`은 연습용 저장소를 만들고 [main.py](main.py)의 `main()`을 호출합니다. 발표자의 파일이나 스테이징 영역은 변경하지 않습니다. 06의 요청 1회는 모의 연결에서 센 값입니다. 화면은 읽기 쉽도록 빈 줄과 구분선을 생략하며 06에서는 반복되는 파일 목록을 접습니다.
+
+**실행 환경**은 macOS 13 이상, Swift 컴파일러, Python 3.10 이상, Git입니다. Swift가 없다면 터미널에서 `xcode-select --install`을 실행하세요. 첫 빌드는 시간이 걸릴 수 있습니다. 창을 열지 않고 시연 순서와 결과를 확인하려면 `./Demo.command --check`를 실행하세요.
+
+</details>
+
+## 1. 빠른 시작
+
+Python CLI에는 Swift가 필요하지 않습니다. macOS와 Linux에서 Python 3.10 이상과 Git을 준비하세요. 추가 패키지를 설치할 필요가 없습니다.
 
 ```bash
 git clone https://github.com/Cerhovah/ai-gitgen.git
@@ -24,12 +64,33 @@ python3 --version
 git --version
 python3 -m venv .venv
 source .venv/bin/activate
-python -m unittest discover -v
-python main.py --help
 python main.py both --dry-run
 ```
 
-깨끗한 저장소에서 `변경 사항이 없습니다`가 나오면 정상입니다. 변경이 있는 다른 프로젝트를 분석할 때는 가상환경을 활성화한 채 아래처럼 이동합니다.
+비공개 저장소에 접근할 수 있는 계정이 필요합니다. 이미 복제했다면 저장소 루트에서 시작하세요. 기본 Python이 3.10 미만이면 `python3.12 -m venv .venv`처럼 설치된 버전을 지정합니다.
+
+> [!TIP]
+> 복제 직후에 `변경 사항이 없습니다`가 나오는 것은 정상입니다. `python -m tests.demo_sample both --dry-run`으로 예제 변경 7줄과 마스킹 결과를 바로 확인할 수 있습니다.
+
+### OpenAI 키 설정
+
+새로운 초안을 생성할 때만 [OpenAI API 키](https://platform.openai.com/api-keys)가 필요합니다. 현재 셸에 맞는 명령 **하나**를 사용하세요. 입력한 키는 화면에 표시되지 않습니다.
+
+```bash
+# macOS · zsh
+read -s "AI_API_KEY?OpenAI API key: " && export AI_API_KEY
+```
+
+```bash
+# Bash
+read -rs -p "OpenAI API key: " AI_API_KEY && export AI_API_KEY
+```
+
+작업 후 `unset AI_API_KEY`로 지웁니다. 키는 파일, 채팅, Git 기록에 남기지 마세요.
+
+### 다른 저장소에서 사용하기
+
+가상환경을 활성화한 상태에서 스크립트의 절대 경로를 저장한 뒤 분석할 프로젝트의 루트로 이동합니다. 먼저 미리보기로 전송 범위를 확인하세요.
 
 ```bash
 GEN="$PWD/main.py"
@@ -37,7 +98,48 @@ cd /path/to/another-repository
 python "$GEN" both --dry-run
 ```
 
-미리보기는 변경 파일 목록, 실제 분석 대상, 제외 이유, 마스킹 건수, 전송할 분량을 **표준 오류(stderr)**에 표시합니다. 원본 diff와 키를 출력하지 않습니다. 다음은 미션 PR의 스테이징 상태에서 실제로 확인한 출력 일부입니다.
+변경을 직접 검토하고 외부 전송이 가능하면 `python "$GEN" both --convention team`으로 두 초안을 생성합니다.
+
+## 2. 명령어
+
+| 명령 | 얻을 수 있는 결과 | 정상 생성 시 API |
+| --- | --- | ---: |
+| `python main.py commit` | 요약과 커밋 제목·본문 | 1회 |
+| `python main.py pr` | 요약과 PR 제목·본문 | 1회 |
+| `python main.py both` | 요약, 커밋, PR을 한 응답으로 생성 | 1회 |
+| `python main.py both --dry-run` | 전송 대상, 제외 사유, 마스킹과 제한 결과 | 0회 |
+
+복사할 초안은 **stdout**으로, 미리보기·경고·오류·요청 횟수는 **stderr**로 보냅니다. 프로그램은 `git status`와 `git diff`만 호출합니다. 커밋, 푸시, PR 등록은 검토 후 별도로 진행하세요.
+
+```bash
+python main.py both --why "금액 오류가 있어도 다음 거래를 저장한다"
+python main.py commit --model gpt-5.4-mini --temperature 0.2 --max-tokens 800
+python main.py pr --convention team --safe-mode --max-files 5 --max-lines 100
+```
+
+<details>
+<summary><strong>옵션 전체 보기</strong> · 기본값과 입력 범위</summary>
+
+| 옵션 | 기본값 | 설명 |
+| --- | --- | --- |
+| `--why` | 없음 | 변경 이유를 데이터로 전달 |
+| `--model`, `-model` | `gpt-5.4-mini` | `gpt-5.4-nano`도 지원 |
+| `--temperature`, `-temperature` | 0.2 | 0~2 사이의 무작위성. 낮추면 일관된 표현을 유도 |
+| `--max-tokens`, `-max-tokens` | 800 | 출력 한도 1~128,000토큰. 너무 작으면 JSON이 잘릴 수 있음 |
+| `--convention` | `default` | `team` 선택 시 팀 제목 규칙 검사 |
+| `--safe-mode`, `-safe-mode` | 켜짐 | 개인정보 마스킹과 파일·줄 제한 |
+| `--no-safe-mode` | 꺼짐 | 추가 보호 해제. 합성 데이터 실험에만 권장 |
+| `--max-files`, `--max-lines` | 10, 200 | 안전 모드에서 허용할 파일 수와 전체 줄 수. 양의 정수 |
+| `--dry-run` | 꺼짐 | 전송 없이 분석 범위만 확인 |
+
+`python main.py --help`에서도 확인할 수 있습니다.
+
+</details>
+
+<details>
+<summary><strong>출력 보기</strong> · 미리보기 실측과 both 형식 예시</summary>
+
+B2-1에서 `both --dry-run`을 실행한 결과 일부입니다. [전체 화면](docs/screenshots/scope.png)
 
 ```text
 선택 범위 · 스테이징
@@ -46,47 +148,11 @@ python "$GEN" both --dry-run
 API 요청 시도 0회
 ```
 
-### OpenAI 키 설정
-
-실제 초안이 필요할 때 [OpenAI API 키](https://platform.openai.com/api-keys)를 발급받고 해당 프로젝트의 결제 및 모델 사용 권한을 확인합니다. 다음 명령은 현재 터미널에서만 키를 사용합니다. 입력 중에 화면에 표시되지 않습니다.
-
-```bash
-# macOS zsh
-read -s "AI_API_KEY?OpenAI API key: " && export AI_API_KEY
-echo
-```
-
-Bash에서는 `read -rs -p "OpenAI API key: " AI_API_KEY && export AI_API_KEY`를 사용합니다. 작업 후 `unset AI_API_KEY`로 지웁니다. 키를 코드나 설정 파일, 채팅, Git 기록에 붙여 넣지 마세요.
-
-## 2. 초안 만들기
-
-다음 예시는 이 도구의 루트에서 실행합니다. 다른 프로젝트에서는 `python main.py` 부분을 `python "$GEN"`으로 바꿉니다.
-
-| 명령 | 표준 출력(stdout) | 정상 생성 시 요청 |
-| --- | --- | ---: |
-| `python main.py commit` | 변경 요약과 Commit Message | 1회 |
-| `python main.py pr` | 변경 요약과 PR Title, PR Body | 1회 |
-| `python main.py both` | 위 항목을 한꺼번에 출력 | 1회 |
-| `python main.py both --dry-run` | 없음. 분석 범위는 stderr로 확인 | 0회 |
-
-```bash
-python main.py both --why "설정 누락 시 사용자가 원인을 알 수 있게 한다"
-python main.py commit --model gpt-5.4-mini --temperature 0.2 --max-tokens 800
-python main.py pr --convention team --safe-mode --max-files 5 --max-lines 100
-```
-
-### 실제 출력과 형식 예시
-
-같은 변경에서 `default`는 **금액 자릿수 초과 행 건너뛰기**, `team`은 **fix: 금액 자릿수 제한 오류 처리**라는 커밋 제목을 생성했습니다. [두 커밋 메시지 비교 화면](docs/screenshots/commit.png)과 [팀 PR 출력](docs/screenshots/pr-draft.png)에서 전체 결과를 볼 수 있습니다.
-
-<details>
-<summary>both 출력 형식 펼치기</summary>
-
-아래는 `both`의 구성을 보여 주는 **작성 예시**입니다. `commit`은 요약과 커밋 구역만, `pr`은 요약과 PR 두 구역만 보여 줍니다.
+아래는 `both`의 **형식 예시**입니다. `commit`은 요약과 커밋 구역만, `pr`은 요약과 PR 두 구역만 출력합니다.
 
 ```text
 변경 요약
-CSV에서 금액을 정수로 바꿀 수 없는 행 처리
+CSV 금액 변환 오류 처리
 
 --------------------
 
@@ -115,73 +181,89 @@ PR Body
 
 </details>
 
-## 3. 분석 범위와 옵션
+## 3. 분석 범위와 안전 정책
 
-| Git 상태 | 처리 |
+**다음 커밋에 들어갈 변경을 우선합니다.** `pr`도 같은 로컬 변경을 설명합니다. 이미 커밋한 브랜치 전체는 분석하지 않습니다.
+
+| Git 상태 | 선택 기준 |
 | --- | --- |
-| 스테이징한 변경이 있음 | `git diff --cached`만 선택합니다. 같은 파일에서 이후에 수정한 부분도 빠집니다. |
+| 스테이징한 변경이 있음 | `git diff --cached`만 읽습니다. 같은 파일에서 나중에 수정한 부분도 제외합니다. |
 | 스테이징한 변경이 없음 | `git diff`로 추적 파일의 작업 중 변경을 읽습니다. |
-| 미추적 파일 | 이름만 표시합니다. 포함하려면 내용을 검토하고 직접 `git add -- <파일>`을 실행합니다. |
-| 변경 없음, 미추적만 있음, 보호 파일 또는 바이너리만 있음 | 이유를 안내하고 키 없이 종료합니다. |
-| 저장소 밖, 하위 폴더, 병합 충돌 | 루트 위치나 충돌을 확인하도록 안내하고 오류로 종료합니다. |
+| 미추적 파일 | 이름만 표시합니다. 포함하려면 검토 후 직접 `git add -- <파일>`을 실행합니다. |
+| 분석 가능한 변경이 없음 | 이유를 안내하고 키 검사나 요청 없이 종료합니다. |
+| 저장소 밖, 하위 폴더, 병합 충돌 | 저장소 루트나 충돌을 확인하도록 안내하고 오류로 종료합니다. |
 
-`pr`도 같은 로컬 변경을 분석합니다. 이미 커밋한 브랜치 전체의 차이는 포함되지 않습니다. 도구는 `git status`와 `git diff`만 호출합니다. 스테이징, 커밋, 푸시, PR 등록은 사용자가 검토한 후 별도로 진행합니다.
-
-| 옵션 | 기본값 | 용도 |
+| 보호 항목 | 안전 모드 ON | 안전 모드 OFF |
 | --- | --- | --- |
-| `--why` | 없음 | 변경 이유를 데이터로 전달 |
-| `--model`, `-model` | `gpt-5.4-mini` | `gpt-5.4-nano`도 선택 가능 |
-| `--temperature`, `-temperature` | 0.2 | 0~2 사이의 생성 무작위성. 낮추면 일관된 표현을 유도 |
-| `--max-tokens`, `-max-tokens` | 800 | 응답의 최대 토큰 수 1~128000. 너무 작으면 JSON이 잘릴 수 있음 |
-| `--convention` | `default` | 접두사 없는 제목을 요청. `team`은 아래 규칙으로 요청하고 검사 |
-| `--safe-mode`, `-safe-mode` | 켜짐 | 개인정보 추가 마스킹과 파일·줄 제한 |
-| `--no-safe-mode` | 꺼짐 | 추가 보호 해제. 합성 데이터 실험에만 권장 |
-| `--max-files`, `--max-lines` | 10, 200 | 안전 모드의 파일 수와 전체 줄 수 상한. 양의 정수 |
-| `--dry-run` | 꺼짐 | 전송 전에 대상과 분량만 확인 |
+| `.env*`, 개인키·인증서, 자격증명 파일, 바이너리 | 제외 | 제외 |
+| 알려진 키 형태·Bearer 토큰·비밀번호 | 마스킹 | 마스킹 |
+| 이메일·전화번호 | 마스킹 | 유지될 수 있음 |
+| 파일·줄 기본 한도 | 10파일 · 전체 200줄 | 적용 안 함 |
+| 지시문과 JSON을 포함한 요청 본문 | 최대 24,000자 | 최대 24,000자 |
 
-### 안전 정책과 비용
+경로, 추가·삭제·문맥 행과 변경 이유를 검사합니다. 제한에 걸리면 들어가는 줄까지만 전송하고 부분 요약임을 알립니다. 마스킹 수는 전송 본문에 들어간 `[가림]` 수입니다.
 
-- 항상 `.env*`, 자격증명·개인키·인증서 파일, 바이너리를 제외합니다. 경로, 추가·삭제·문맥 행, 변경 이유에서 알려진 키 형태와 Bearer 토큰, 비밀번호를 가립니다.
-- 안전 모드가 켜져 있으면 이메일과 전화번호도 가립니다. 파일 헤더와 위치 정보는 줄 수에서 제외하고 코드와 문맥을 합쳐 셉니다. 7번째 파일 일부만 포함되어도 전체 200줄에 도달하면 멈춥니다.
-- 두 모드 모두 지시문과 JSON 형식을 포함한 **요청 본문 24,000자**가 상한입니다. 초과하면 앞에서부터 들어가는 온전한 줄만 보냅니다. 제한 적용 시 부분 요약임을 알립니다. 마스킹 수는 최종 본문의 `[가림]` 표시 수입니다.
-- 정규식은 새로운 비밀 형식, 여러 행에 분산된 값, 개인정보를 놓칠 수 있습니다. 일반 숫자를 전화번호로 오인할 수도 있습니다. 외부 전송 권한을 확인하고 실제 diff를 직접 검토하세요.
-- 실제 생성에는 [모델별 입력·출력 토큰 요금](https://openai.com/api/pricing/)이 발생할 수 있습니다. 글자 수와 토큰 수는 다릅니다. `both`는 한 번에 요청하며 30초 타임아웃을 설정하고 자동으로 재시도하지 않습니다.
+> [!IMPORTANT]
+> 정규식은 새로운 비밀 형식이나 여러 줄로 나뉜 값을 놓칠 수 있습니다. 전송 전에 원본 diff를 직접 확인하세요. 실제 생성에는 [모델별 토큰 요금](https://openai.com/api/pricing/)이 적용될 수 있습니다. 글자 수와 토큰 수는 다릅니다.
 
 ## 4. 팀 컨벤션
 
-[Codyssey_Mission_B2-1](https://github.com/Cerhovah/Codyssey_Mission_B2-1)의 PR 등록 전 `main`을 조사했습니다. 기준 커밋은 [affdb1b](https://github.com/Cerhovah/Codyssey_Mission_B2-1/commit/affdb1b27321f4de8dbd170bf51c6b9709ae38c3)입니다.
+[Codyssey_Mission_B2-1의 같은 변경](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/3/files)을 두 규칙으로 실행했습니다.
 
-| 표본 | 관찰한 내용 |
+| 규칙 | 실제 커밋 제목 |
 | --- | --- |
-| 최근 커밋 10건 | `feat:` 5건, `docs:` 4건, `fix:` 1건. 모두 스코프 없이 한국어로 변경 내용을 짧게 서술 |
-| 기존 PR 2건 [#1](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/1) · [#2](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/2) | 둘 다 `docs:`로 시작. 한국어 존댓말로 범위와 검증 결과를 설명하며 체크박스 없음 |
-| PR 템플릿 | 기본 브랜치의 추적 파일에서 발견되지 않음 |
+| [기본 규칙](docs/drafts/commit-default.txt) | 금액 자릿수 초과 행 건너뛰기 |
+| [팀 규칙](docs/drafts/commit-team.txt) | **fix:** 금액 자릿수 제한 오류 처리 |
 
-**적용 규칙**　`team`은 커밋과 PR 제목에 `feat: `, `fix: `, `docs: ` 중 하나와 한국어 요약을 요구합니다. PR에 세 종류를 모두 허용하는 것은 커밋 관행을 확장한 제안입니다. 본문에 체크박스를 강제하지 않습니다. 두 모드 모두 과제 형식에 맞춰 커밋은 50자 권장·최대 72자, PR은 최대 80자로 제한합니다. PR의 세 헤더도 과제에서 정한 형식입니다.
+`team`은 `feat: `, `fix: `, `docs: ` 중 하나와 스코프 없는 한국어 제목을 요구합니다. 두 모드 모두 커밋은 50자 권장·최대 72자, PR은 최대 80자입니다. PR 본문에는 **Why → What → How to Test** 순서로 불릿을 붙입니다.
+
+<details>
+<summary>규칙을 정한 근거 · 커밋 10건과 PR 2건</summary>
+
+[기준 커밋 affdb1b](https://github.com/Cerhovah/Codyssey_Mission_B2-1/commit/affdb1b27321f4de8dbd170bf51c6b9709ae38c3)까지 최근 커밋 10건은 `feat:` 5건, `docs:` 4건, `fix:` 1건이었습니다. 모두 스코프 없이 한국어로 짧게 서술했습니다.
+
+[기존 PR #1](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/1)과 [#2](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/2)는 모두 `docs:`로 시작했습니다. 한국어 존댓말로 범위와 검증 결과를 설명했고 체크박스는 없었습니다. 기본 브랜치에서 PR 템플릿은 발견되지 않았습니다.
+
+PR에도 접두사 세 종류를 허용하는 규칙은 커밋 관행을 확장한 제안입니다. 체크박스는 강제하지 않으며, 제목 길이와 PR 헤더 순서는 과제 형식을 따릅니다.
+
+</details>
 
 ## 5. 코드 읽는 순서
 
-| 파일 | 확인할 내용 |
-| --- | --- |
-| [main.py](main.py) | 옵션 확인, 키가 필요 없는 조기 종료, 요청 횟수, stdout과 stderr 분리 |
-| [changes.py](changes.py) | NUL 문자로 경로를 구분하고 상태 두 칸으로 범위를 선택 |
-| [safety.py](safety.py) | 보호 파일 제외 → 마스킹 → 파일·줄·문자 제한 |
-| [api.py](api.py) | 고정 지시문과 사용자 데이터를 분리해 HTTPS POST로 전송하고 응답 JSON 해석 |
-| [drafts.py](drafts.py) | 제목과 필수 배열을 검사한 뒤 구분선과 불릿을 붙여 출력 |
+| 순서 | 파일 | 핵심 역할 |
+| --- | --- | --- |
+| 01 | [main.py](main.py) | 옵션을 읽고 키 없이 종료할 상황을 판별합니다. |
+| 02 | [changes.py](changes.py) | NUL 문자로 경로를 구분하고 상태 두 칸으로 입력 범위를 고릅니다. |
+| 03 | [safety.py](safety.py) | 보호 파일을 제외하고 가린 뒤 전송 크기를 제한합니다. |
+| 04 | [api.py](api.py) | 지시문과 데이터를 분리해 HTTPS로 보내고 응답 JSON을 읽습니다. |
+| 05 | [drafts.py](drafts.py) | 제목과 불릿을 검사하고 복사할 문자열을 조립합니다. |
 
-[Chat Completions REST API](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/)에 Bearer 인증으로 요청합니다. [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)와 [nano](https://developers.openai.com/api/docs/models/gpt-5.4-nano)에서 `reasoning_effort`는 `none`으로 고정하고 출력 한도는 `max_completion_tokens`로 보냅니다. [JSON 스키마](https://developers.openai.com/api/docs/guides/structured-outputs)는 구조를 지정하고, 파이썬 검사는 빈 제목과 누락된 불릿 등을 걸러냅니다. 사실관계는 사람이 다시 확인해야 합니다.
+<details>
+<summary>REST 요청과 오류 처리</summary>
 
-실행 성공은 종료 코드 0, Git·키·요청·응답 오류는 1, 잘못된 옵션은 2입니다. 401은 키, 403은 권한, 429는 한도, 5xx는 서버 상태를 확인하세요. 연결 실패와 시간 초과는 따로 안내합니다.
+[Chat Completions API](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/)에 Bearer 인증으로 한 번 요청합니다. [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)와 [nano](https://developers.openai.com/api/docs/models/gpt-5.4-nano)에서 `reasoning_effort`는 `none`, 출력 한도는 `max_completion_tokens`로 보냅니다. 30초 타임아웃을 적용하고 자동 재시도하지 않습니다.
 
-## 6. 검증하기
+[JSON 스키마](https://developers.openai.com/api/docs/guides/structured-outputs)는 필요한 필드를 지정하고 파이썬은 빈 제목, 누락된 불릿, 잘린 응답을 검사합니다. 최종 사실관계는 사람이 검토합니다.
+
+종료 코드 0은 정상 종료, 1은 Git·키·요청·응답 오류, 2는 잘못된 옵션입니다. 401은 키, 403은 권한, 429는 한도, 5xx는 서버 상태를 확인하세요. 연결 실패와 시간 초과는 따로 안내합니다.
+
+</details>
+
+## 6. 검증과 제출 자료
 
 ```bash
-python -m unittest discover -v
+python -m unittest discover -q
 python -m unittest tests.test_safety.SafetyTests.test_synthetic_comparison
 ```
 
-테스트는 임시 Git 저장소를 만들고 HTTPS 연결을 모의 객체로 교체합니다. 키와 과금 없이 실행할 수 있습니다. 실제 OpenAI 호출은 `commit` 2건과 `pr` 1건의 저장된 결과로 확인했고, `both`는 모의 응답과 미리보기로 확인했습니다.
+| 확인 항목 | 결과 |
+| --- | --- |
+| [Swift 시연 검사](tests/DemoTests.swift) | `./Demo.command --check`로 5초 전환, 일시정지와 재개, 이동, 종료, 다시 보기, 8단계 출력 확인 |
+| [자동 테스트](docs/screenshots/tests.png) | Python 테스트 36개 통과 · 실패 0개 |
+| [실제 API 출력](docs/drafts) | 커밋 2건 · PR 1건. `both`는 모의 응답과 미리보기로 확인 |
+| [이전 미션 PR #3](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/3) | CSV 오류 수정 · 테스트 59개와 실행 시나리오 8개 통과 |
+| [안전 모드 실험](docs/evidence.md#3-안전-모드-비교) | 합성 360줄 중 ON 200줄, OFF 360줄 포함 · 두 모드 모두 가짜 토큰 0개 잔존 |
 
-![Python 3.12.13에서 자동 테스트 36개와 합성 데이터 안전 모드 비교 결과](docs/screenshots/tests.png)
+최초 PR은 키가 없어 직접 작성했습니다. 이후 동일한 변경에서 실제 초안을 얻어 AI가 제안한 정상 CSV 검사를 실행하고 결과를 PR에 추가했습니다. [작성 시점과 최종 PR 비교](docs/evidence.md)에 과정을 기록했습니다.
 
-[터미널 기록과 화면 모음](docs/terminal.md) · [실행 결과와 한계](docs/evidence.md)
+[터미널 기록과 검증 화면 8장](docs/terminal.md) · [코드 해설과 동료 평가 10문답](docs/review.md)
