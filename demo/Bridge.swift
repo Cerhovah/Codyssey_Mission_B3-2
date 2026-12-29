@@ -4,7 +4,7 @@ import Foundation
 struct Bridge {
     let root: URL
     let python: URL
-    enum Mode: String { case guided = "bridge.py", advanced = "live.py" }
+    enum Mode: String { case guided = "lesson.py", advanced = "live.py" }
     func run(_ data: Data, in repository: URL, mode: Mode = .advanced) throws -> Data {
         let child = Process()
         let input = Pipe()

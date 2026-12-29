@@ -22,6 +22,7 @@ def options(argv):
         allow_abbrev=False,
     )
     parser.add_argument("command", choices=["commit", "pr", "both"], help="커밋 / PR / 둘 다")
+    parser.add_argument("--file", help="이 파일만 분석 (저장소 루트 기준 경로)")
     parser.add_argument("--why", default="", help="변경 이유 (선택)")
     parser.add_argument("--model", "-model", choices=MODELS, default=MODELS[0], help="OpenAI 모델")
     parser.add_argument("--temperature", "-temperature", type=float, default=0.2, help="무작위성 0~2")
@@ -45,6 +46,8 @@ def options(argv):
 
 def prepare(args, report=None):
     changes = read_status()
+    if args.file:
+        changes = [c for c in changes if c.path == args.file]
     if report is not None:
         report.update(changed=len(changes), untracked=sum(c.status == "??" for c in changes))
     if not changes:
@@ -108,11 +111,13 @@ def require_key():
     return key
 
 
-def main(argv=None):
+def main(argv=None, *, on_prepared=None):
     attempts = 0
     try:
         args = options(argv)
         body = prepare(args)
+        if body and on_prepared:
+            on_prepared(body)
         if not body or args.dry_run:
             return 0
         key = require_key()

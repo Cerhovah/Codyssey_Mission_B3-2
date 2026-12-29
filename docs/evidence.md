@@ -2,7 +2,7 @@
 
 > 초기 CLI 제출 시점의 기록입니다. 이후 추가한 Swift 라이브 시연과 A/B 비교 방법은 [현재 실행 안내](../README.md#swift-실시간-실습)에서 확인하세요. 아래의 저장된 초안은 파라미터 비교 결과가 아닙니다.
 
-[README](../README.md) · [터미널 기록과 화면 8장](terminal.md) · [코드 리뷰 10문답](review.md) · [실제 PR #3](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/3)
+[README](../README.md) · [터미널 기록과 화면 8장](terminal.md) · [동료평가 18문항](review.md) · [실제 PR #3](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/3)
 
 | 항목 | 확인한 결과 | 증빙 |
 | --- | --- | --- |
@@ -249,7 +249,7 @@ python -m unittest discover -q
 
 ### Swift 실습 검사
 
-`./Demo.command --check`는 키를 제거하고 [Swift 검사](../tests/DemoTests.swift)를 실행합니다. 실제 임시 Git 저장소에서 200 → 100 변경, 저장 감지, 연습 초안 자동 생성, A/B 옵션 비교, 잘린 결과 차단, 외부 편집 감지와 복원을 확인합니다. [Python 연동 검사](../tests/test_bridge.py)는 실제 전송 경로의 HTTPS 연결만 모의 객체로 바꿔 마스킹된 입력의 동일성, 옵션 전달, 키 누락과 검증 실패를 확인합니다. [실습 화면](live-demo.md)은 오프라인 연습 예시입니다. 이번 실습 검사에서는 유료 API를 호출하지 않았습니다.
+`./Demo.command --check`는 별도 Git 저장소에서 실제 파일 저장과 복원, 개인정보 가리기, 키 누락, 두 옵션의 분리, 배송비 계산을 확인합니다. [Python 검사](../tests/test_lesson.py)는 유료 응답만 격리해 같은 코드가 전달되는지, 인증 실패나 잘린 응답을 그대로 알리는지 확인합니다. 이 검사는 실제 AI가 작성한 문장을 평가하지 않습니다. [현재 시연](live-demo.md)에서는 OpenAI에서 받은 응답만 초안으로 사용합니다.
 
 ## 5. 같은 변경으로 재현하기
 
