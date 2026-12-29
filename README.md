@@ -6,60 +6,52 @@
 </p>
 
 <p align="center">
-  <a href="#swift-자동-시연">Swift 자동 시연</a> &nbsp;·&nbsp;
+  <a href="#swift-라이브-시연">Swift 라이브 시연</a> &nbsp;·&nbsp;
   <a href="#1-빠른-시작">빠른 시작</a> &nbsp;·&nbsp;
   <a href="#2-명령어">명령어</a> &nbsp;·&nbsp;
   <a href="docs/evidence.md">과제 증빙</a> &nbsp;·&nbsp;
   <a href="docs/review.md">리뷰 10문답</a>
 </p>
 
-## Swift 자동 시연
+## Swift 라이브 시연
 
-macOS에서 저장소의 **`Demo.command`를 더블클릭**하거나 아래 명령을 실행하세요. 처음이라면 [빠른 시작](#1-빠른-시작)에서 저장소부터 복제하세요.
+macOS 13 이상, Xcode Command Line Tools의 Swift와 Git, Python 3.10 이상이 필요합니다. 저장소 루트에서 **Demo.command**를 더블클릭하거나 아래 명령을 실행하세요.
 
 ```bash
 ./Demo.command
 ```
 
-준비가 끝나면 명령과 결과가 **5초마다** 바뀝니다. 8단계에 약 40초가 걸리고 마지막 화면에서 멈춥니다. 토론할 때는 **스페이스바**를 누르세요. 다시 누르면 남은 시간부터 이어집니다.
+![라이브 화면에서 timeout을 30초에서 60초로 고친 직후의 실제 Git 변경분](docs/swift-demo.png)
 
-![ai-gitgen Swift 시연 창에서 실행 명령과 결과, 단계 목록, 일시정지와 남은 시간을 보여 주는 화면](docs/swift-demo.png)
+1. **라이브**에서 [api.py](api.py)의 `send()` 복사본을 직접 고치세요. `timeout=30`을 `60`으로 바꾸면 아래에 삭제·추가 두 줄이 표시됩니다. 실습은 임시 Git 저장소에서 진행하며 편집한 코드를 실행하지 않습니다. 실제 통신에는 실행 시점의 원본 코드를 씁니다.
+2. **문맥 보기**와 **처리 구조 → 전송 전 확인**에서 모델이 읽을 내용과 가려진 값을 확인하세요. 민감한 변경은 전송하지 마세요.
+3. 오른쪽 위 **API 키 입력**에 OpenAI 키를 넣고 **AI 초안 생성**을 누르세요. 터미널에서 `AI_API_KEY`를 설정해 실행해도 됩니다. 앱에 입력한 키는 세션 동안 메모리에서만 사용하며 웹 화면에 넘기지 않습니다. 새 커밋이나 GitHub PR은 만들지 않습니다.
+4. **A/B 비교**에서 temperature 또는 max-tokens를 선택합니다. A와 B에 다른 값을 넣고 실행하면 같은 변경분의 두 응답을 나란히 볼 수 있습니다. **비교 기록 복사**로 설정·시각·입력 ID·출력과 측정값을 보관할 수 있습니다. 공유 전 결과에 민감한 내용이 없는지 확인하세요.
 
-| 동작 | 조작 |
-| --- | --- |
-| 일시정지 · 이어보기 | <kbd>Space</kbd> 또는 가운데 버튼 |
-| 이전 · 다음 단계 | <kbd>←</kbd> <kbd>→</kbd> 또는 양쪽 화살표 |
-| 특정 단계로 이동 | 왼쪽 목록에서 선택 |
-| 처음으로 이동 | <kbd>R</kbd> 또는 처음으로 버튼 |
-| 끝난 뒤 다시 재생 | <kbd>Space</kbd> 또는 다시 보기 버튼 |
+기본은 클릭당 실제 API 1회, A/B는 2회입니다. 비용이 발생할 수 있습니다. 실습의 **편집 2초 후 자동 전송**은 키를 넣고 직접 켠 경우에만 동작합니다. 수정 후 2초 동안 추가 입력이 없으면 한 번 전송하며 탭이나 모드를 바꾸면 해제됩니다. 키가 없어도 편집·Git 선택·마스킹·구조도는 동작합니다. 저장된 응답을 재생하지 않습니다.
 
-일시정지 중에 다른 단계로 이동해도 멈춘 상태가 유지됩니다. 새 단계는 다시 5초부터 시작합니다. [단계별 토론 질문](docs/review.md#동료-평가-시연-순서)도 준비했습니다.
+### 실제 저장소 연결
 
-<details>
-<summary><strong>시연하는 명령과 결과의 출처</strong> · API 키와 네트워크 없이 실행</summary>
+**실제 저장소**를 누르면 처음에는 이 프로젝트를 읽습니다. 폴더 이름을 눌러 신뢰하는 다른 Git 저장소의 루트를 선택할 수 있습니다. 편집기에서 추적 파일을 수정하고 저장하세요. 화면이 열려 있는 동안 약 1.8초 간격으로 Git 변경을 확인하며 **새로고침**도 가능합니다. 스테이징 우선, 미추적 제외 규칙은 CLI와 같습니다. 실저장소에서는 명시적으로 생성 버튼을 누를 때만 외부로 전송합니다. 전송 직전 입력이 바뀌면 요청을 중단합니다.
 
-[Swift 프로그램](demo/Showcase.swift)은 시작할 때 [8단계 명령 목록](demo/Playback.swift)을 읽고 결과를 준비합니다. 실제로 실행한 명령, 모의 응답, 이전에 저장한 API 출력을 화면 오른쪽 위에서 구분합니다. 이동하거나 다시 재생할 때는 준비해 둔 결과를 사용합니다.
+### 평가 1-6 실험
 
-| 순서 | 보여 주는 내용 | 결과를 얻는 방법 |
-| --- | --- | --- |
-| 01–02 | 스테이징 우선 선택, 파일 제외, 7줄 중 3줄만 포함 | [임시 저장소](tests/demo_sample.py)에서 Python CLI의 `--dry-run` 실행 |
-| 03–05 | 기본 커밋, 팀 커밋, PR 제목과 본문 | 같은 B2-1 변경으로 생성해 둔 [실제 응답 3개](docs/drafts) 표시 |
-| 06 | `both`로 커밋과 PR을 한 번에 출력 | 임시 저장소에서 HTTPS 연결을 모의 객체로 교체해 실행 |
-| 07–08 | 안전 모드 비교, 전체 테스트 | 합성 데이터 검사와 `unittest` 실행 |
+| 실험 | 고정할 값 | A / B 시작값 | 볼 결과 |
+| --- | --- | --- | --- |
+| temperature | max-tokens 800 | 0.2 / 0.9 | 표현, 강조점, 설명의 일관성 |
+| max-tokens | temperature 0.2 | 800 / 250 | 실제 출력 토큰, 글자 수, 불릿, 출력 잘림 |
 
-01·02·06의 `python -m tests.demo_sample`은 연습용 저장소를 만들고 [main.py](main.py)의 `main()`을 호출합니다. 발표자의 파일이나 스테이징 영역은 변경하지 않습니다. 06의 요청 1회는 모의 연결에서 센 값입니다. 화면은 읽기 쉽도록 빈 줄과 구분선을 생략하며 06에서는 반복되는 파일 목록을 접습니다.
+모델·지시문·변경분·제목 규칙은 쌍마다 동일하게 유지합니다. 화면에서 토큰 한도는 요청당 1~4,096으로 제한합니다. 출력 토큰은 API의 `usage.completion_tokens`, 글자 수는 포맷 적용 후 전체 문자열 기준입니다. 값이 없으면 대시로 표시합니다. 막대는 항목별 두 값 중 큰 값 기준입니다. 두 출력이 비슷할 수도 있습니다. 잘린 JSON은 초안으로 표시하지 않고 오류와 제공된 토큰 수를 남깁니다. 여러 번 비교하려면 실행마다 결과를 복사하세요.
 
-**실행 환경**은 macOS 13 이상, Swift 컴파일러, Python 3.10 이상, Git입니다. Swift가 없다면 터미널에서 `xcode-select --install`을 실행하세요. 첫 빌드는 시간이 걸릴 수 있습니다. 창을 열지 않고 시연 순서와 결과를 확인하려면 `./Demo.command --check`를 실행하세요.
-
-</details>
+[실습과 평가 문항 연결](docs/review.md#동료-평가-시연-순서) · [처리 구조 화면](docs/screenshots/live-flow.png) · [Swift 창](demo/Showcase.swift) · [Git 및 API 연결](demo/live.py)
 
 ## 1. 빠른 시작
 
 Python CLI에는 Swift가 필요하지 않습니다. macOS와 Linux에서 Python 3.10 이상과 Git을 준비하세요. 추가 패키지를 설치할 필요가 없습니다.
 
 ```bash
-git clone https://github.com/Cerhovah/ai-gitgen.git
-cd ai-gitgen
+git clone https://github.com/Cerhovah/Codyssey_Mission_B3-2.git
+cd Codyssey_Mission_B3-2
 python3 --version
 git --version
 python3 -m venv .venv
@@ -67,7 +59,7 @@ source .venv/bin/activate
 python main.py both --dry-run
 ```
 
-비공개 저장소에 접근할 수 있는 계정이 필요합니다. 이미 복제했다면 저장소 루트에서 시작하세요. 기본 Python이 3.10 미만이면 `python3.12 -m venv .venv`처럼 설치된 버전을 지정합니다.
+이미 복제했다면 저장소 루트에서 시작하세요. 기본 Python이 3.10 미만이면 `python3.12 -m venv .venv`처럼 설치된 버전을 지정합니다.
 
 > [!TIP]
 > 복제 직후에 `변경 사항이 없습니다`가 나오는 것은 정상입니다. `python -m tests.demo_sample both --dry-run`으로 예제 변경 7줄과 마스킹 결과를 바로 확인할 수 있습니다.
@@ -109,7 +101,7 @@ python "$GEN" both --dry-run
 | `python main.py both` | 요약, 커밋, PR을 한 응답으로 생성 | 1회 |
 | `python main.py both --dry-run` | 전송 대상, 제외 사유, 마스킹과 제한 결과 | 0회 |
 
-복사할 초안은 **stdout**으로, 미리보기·경고·오류·요청 횟수는 **stderr**로 보냅니다. 프로그램은 `git status`와 `git diff`만 호출합니다. 커밋, 푸시, PR 등록은 검토 후 별도로 진행하세요.
+복사할 초안은 **stdout**으로, 미리보기·경고·오류·요청 횟수는 **stderr**로 보냅니다. CLI는 `git status`와 `git diff`만 호출합니다. Swift 실습에서 쓰는 임시 Git 초기화와 스테이징은 실습 폴더에만 적용됩니다. 커밋, 푸시, PR 등록은 검토 후 별도로 진행하세요.
 
 ```bash
 python main.py both --why "금액 오류가 있어도 다음 거래를 저장한다"
@@ -258,9 +250,9 @@ python -m unittest tests.test_safety.SafetyTests.test_synthetic_comparison
 
 | 확인 항목 | 결과 |
 | --- | --- |
-| [Swift 시연 검사](tests/DemoTests.swift) | `./Demo.command --check`로 5초 전환, 일시정지와 재개, 이동, 종료, 다시 보기, 8단계 출력 확인 |
-| [자동 테스트](docs/screenshots/tests.png) | Python 테스트 36개 통과 · 실패 0개 |
-| [실제 API 출력](docs/drafts) | 커밋 2건 · PR 1건. `both`는 모의 응답과 미리보기로 확인 |
+| [Swift 시연 검사](tests/DemoTests.swift) | `./Demo.command --check`로 macOS에서 창 코드 타입 검사, Swift와 Python 연결, Git 변경·키 누락·입력 변경 확인 |
+| [실시간 처리 테스트](tests/test_live.py) | Python 테스트 44개 통과 · 기존 36개와 라이브 8개. 네트워크 모의 처리 |
+| [기존 CLI 실제 API 출력](docs/drafts) | 커밋 2건 · PR 1건. `both`는 모의 응답과 미리보기로 확인 |
 | [이전 미션 PR #3](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/3) | CSV 오류 수정 · 테스트 59개와 실행 시나리오 8개 통과 |
 | [안전 모드 실험](docs/evidence.md#3-안전-모드-비교) | 합성 360줄 중 ON 200줄, OFF 360줄 포함 · 두 모드 모두 가짜 토큰 0개 잔존 |
 

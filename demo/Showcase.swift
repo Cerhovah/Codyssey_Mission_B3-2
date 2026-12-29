@@ -1,236 +1,124 @@
 import AppKit
-import SwiftUI
-
-private let accent = Color(red: 0.29, green: 0.27, blue: 0.82)
-private let ink = Color(red: 0.09, green: 0.12, blue: 0.21)
-private let dim = Color(red: 0.36, green: 0.40, blue: 0.49)
-private let mint = Color(red: 0.40, green: 0.91, blue: 0.76)
+import WebKit
 
 @main
-struct DemoApp: App {
-    var body: some Scene {
-        Window("ai-gitgen", id: "demo") {
-            Showcase()
-                .frame(minWidth: 940, minHeight: 610)
-                .preferredColorScheme(.light)
-                .onAppear {
-                    NSApp.setActivationPolicy(.regular)
-                    DispatchQueue.main.async {
-                        NSApp.activate(ignoringOtherApps: true)
-                        NSApp.windows.first(where: { $0.canBecomeKey })?.makeKeyAndOrderFront(nil)
-                    }
-                }
-        }
-        .defaultSize(width: 1120, height: 690)
-        .windowStyle(.hiddenTitleBar)
+final class Showcase: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate {
+    private var window: NSWindow!
+    private var view: WKWebView!
+    private let workspace = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    private var selected: URL?
+    private let bridge = Bridge(
+        root: URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent(),
+        python: URL(fileURLWithPath: ProcessInfo.processInfo.environment["DEMO_PYTHON"]!)
+    )
+    private var key = ProcessInfo.processInfo.environment["AI_API_KEY"] ?? ""
+    private let worker = DispatchQueue(label: "demo.gitgen.local", qos: .userInitiated)
+
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = Showcase()
+        app.setActivationPolicy(.regular)
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
     }
-}
 
-struct Showcase: View {
-    @State private var player = Playback()
-    @State private var outputs: [String] = []
-    @State private var errorMessage = ""
-    @State private var loading = 0
-    private let timer = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
-    private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
-    private var step: Step { Step.all[player.index] }
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        unsetenv("AI_API_KEY")
+        let menu = NSMenu()
+        let appMenu = NSMenu()
+        menu.addItem(withTitle: "ai-gitgen", action: nil, keyEquivalent: "").submenu = appMenu
+        appMenu.addItem(withTitle: "종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let edit = NSMenu(title: "편집")
+        menu.addItem(withTitle: "편집", action: nil, keyEquivalent: "").submenu = edit
+        for (title, action, shortcut) in [("실행 취소","undo:","z"), ("잘라내기","cut:","x"),
+            ("복사","copy:","c"), ("붙여넣기","paste:","v"), ("전체 선택","selectAll:","a")] {
+            edit.addItem(withTitle: title, action: NSSelectorFromString(action), keyEquivalent: shortcut)
+        }
+        NSApp.mainMenu = menu
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.userContentController.add(self, name: "gitgen")
+        view = WKWebView(frame: .zero, configuration: config)
+        view.navigationDelegate = self
+        let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1280, height: 800)
+        let rect = NSRect(x: 0, y: 0, width: min(1360, screen.width - 36), height: min(880, screen.height - 54))
+        window = NSWindow(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                          backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.minSize = NSSize(width: 890, height: 620)
+        window.title = "ai-gitgen  /  Codyssey B3-2"
+        window.contentView = view
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        let folder = bridge.root.appendingPathComponent("demo")
+        view.loadFileURL(folder.appendingPathComponent("Live.html"), allowingReadAccessTo: folder)
+    }
 
-    var body: some View {
-        HStack(spacing: 0) {
-            sidebar
-            Divider()
-            if !errorMessage.isEmpty {
-                VStack(alignment: .leading, spacing: 16) {
-                    Label("명령 실행을 확인하세요", systemImage: "exclamationmark.triangle")
-                        .font(.title2.bold())
-                    ScrollView { Text(errorMessage).textSelection(.enabled) }
-                    Button("다시 시도") { Task { await load() } }
-                }.padding(32).frame(maxWidth: .infinity)
-            } else if outputs.isEmpty {
-                VStack(spacing: 16) {
-                    ProgressView()
-                    Text("시연 준비 중   \(loading) / \(Step.all.count)").font(.headline)
-                    Text("예제 저장소와 테스트 결과를 준비합니다.").foregroundStyle(dim)
-                }.frame(maxWidth: .infinity)
-            } else {
-                VStack(alignment: .leading, spacing: 18) {
-                    heading
-                    Console(step: step, output: outputs[player.index])
-                        .id(player.index)
-                    controls
-                }.padding(.horizontal, 32).padding(.vertical, 26)
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        let allowed = bridge.root.appendingPathComponent("demo/Live.html").resolvingSymlinksInPath()
+        decisionHandler(action.request.url?.resolvingSymlinksInPath().path == allowed.path ? .allow : .cancel)
+    }
+
+    private func editKey() {
+        let prompt = NSAlert()
+        prompt.messageText = "OpenAI API 키"
+        prompt.informativeText = "이 창에서만 사용하며 파일에 저장하지 않습니다."
+        let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 340, height: 26))
+        field.placeholderString = "AI_API_KEY"
+        prompt.accessoryView = field
+        prompt.addButton(withTitle: "적용")
+        prompt.addButton(withTitle: "취소")
+        prompt.addButton(withTitle: "키 지우기")
+        prompt.window.initialFirstResponder = field
+        switch prompt.runModal() {
+        case .alertFirstButtonReturn:
+            key = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        case .alertThirdButtonReturn: key = ""
+        default: break
+        }
+        field.stringValue = ""
+    }
+
+    private func reply(_ id: Int, _ payload: Data?) {
+        let fallback = Data(#"{"error":"Python 또는 저장소 경로를 확인하세요."}"#.utf8)
+        let encoded = (payload ?? fallback).base64EncodedString()
+        view.evaluateJavaScript("window.receive(\(id), '\(encoded)')", completionHandler: nil)
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, message.webView === view,
+              var request = message.body as? [String: Any],
+              let id = request.removeValue(forKey: "id") as? Int,
+              let action = request["action"] as? String else { return }
+        if ["status", "key", "folder", "copy"].contains(action) {
+            if action == "key" { editKey() }
+            if action == "folder" {
+                let panel = NSOpenPanel()
+                panel.canChooseDirectories = true
+                panel.canChooseFiles = false
+                panel.message = "신뢰하는 로컬 Git 저장소의 최상위 폴더를 선택하세요."
+                if panel.runModal() == .OK { selected = panel.url }
             }
-        }
-        .foregroundStyle(ink)
-        .background(Color.white)
-        .task { await load() }
-        .onReceive(timer) { _ in
-            if player.playing { player.tick(now) }
-        }
-    }
-
-    // 먼저 결과를 모두 준비해 명령 실행 시간이 발표 시간에 섞이지 않게 한다.
-    private func load() async {
-        errorMessage = ""
-        loading = 0
-        var results: [String] = []
-        do {
-            for step in Step.all {
-                let text = try await Task.detached { try step.run() }.value
-                results.append(text)
-                loading += 1
+            if action == "copy", let text = request["text"] as? String {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
             }
-            outputs = results
-            player.toggle(now)
-        } catch {
-            errorMessage = error.localizedDescription
+            let state: [String: Any] = ["key": !key.isEmpty, "repo": (selected ?? workspace).lastPathComponent]
+            reply(id, try? JSONSerialization.data(withJSONObject: state))
+            return
         }
-    }
-
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                Image(systemName: "terminal.fill").font(.system(size: 25)).foregroundStyle(accent)
-                Text("ai-gitgen").font(.system(size: 23, weight: .bold, design: .rounded))
-            }.padding(.leading, 10).padding(.bottom, 14)
-
-            ForEach(Step.all.indices, id: \.self) { i in
-                if [0, 2, 6].contains(i) {
-                    Text(i == 0 ? "입력" : i == 2 ? "초안" : "검증")
-                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(dim)
-                        .padding(.leading, 11).padding(.top, 12).padding(.bottom, 2)
-                }
-                let selected = i == player.index
-                Button {
-                    player.jump(to: i, now: now)
-                } label: {
-                    HStack(spacing: 12) {
-                        Text(String(format: "%02d", i + 1))
-                            .font(.system(size: 13, weight: .medium, design: .monospaced))
-                        Text(Step.all[i].title).font(.system(size: 15, weight: selected ? .bold : .medium))
-                        Spacer()
-                        if selected { Circle().frame(width: 6, height: 6) }
-                    }
-                    .padding(.horizontal, 11).frame(height: 39)
-                    .foregroundStyle(selected ? accent : dim)
-                    .background(selected ? accent.opacity(0.10) : Color.clear)
-                    .clipShape(RoundedRectangle(cornerRadius: 9))
-                    .contentShape(Rectangle())
-                }.buttonStyle(.plain).disabled(outputs.isEmpty)
-            }
-
-            Spacer()
-            Label("외부 전송 없음", systemImage: "lock.shield")
-                .font(.system(size: 13, weight: .medium)).foregroundStyle(dim)
-                .padding(.leading, 10)
+        guard ["init", "preview", "generate"].contains(action) else { reply(id, nil); return }
+        request["_key"] = key
+        guard let input = try? JSONSerialization.data(withJSONObject: request) else { reply(id, nil); return }
+        let directory = selected ?? workspace
+        let engine = bridge
+        worker.async {
+            let bytes = try? engine.run(input, in: directory)
+            DispatchQueue.main.async { self.reply(id, bytes) }
         }
-        .padding(.horizontal, 17).padding(.vertical, 27)
-        .frame(width: 221)
-        .background(Color(red: 0.96, green: 0.97, blue: 0.985).ignoresSafeArea())
-    }
-
-    private var heading: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text(String(format: "STEP  %02d / %02d", player.index + 1, Step.all.count))
-                    .font(.system(size: 13, weight: .bold, design: .monospaced))
-                    .foregroundStyle(accent)
-                Spacer()
-                Label(step.source, systemImage: step.savedFile == nil ? "terminal" : "doc.text")
-                    .font(.system(size: 13, weight: .medium)).foregroundStyle(dim)
-            }
-            Text(step.title).font(.system(size: 30, weight: .bold))
-            Text(step.explanation).font(.system(size: 16)).foregroundStyle(dim)
-        }
-    }
-
-    private var controls: some View {
-        VStack(spacing: 15) {
-            GeometryReader { proxy in
-                Capsule().fill(accent.opacity(0.12))
-                    .overlay(alignment: .leading) {
-                        Capsule().fill(accent)
-                            .frame(width: proxy.size.width * (1 - player.remaining / Playback.duration))
-                    }
-            }.frame(height: 4)
-            ZStack {
-                HStack {
-                    Button { player.jump(to: 0, now: now) } label: {
-                        Label("처음으로", systemImage: "arrow.counterclockwise")
-                    }.keyboardShortcut("r", modifiers: []).help("처음으로 (R)")
-                    Spacer()
-                    Text(player.finished ? "시연 완료" : String(format: "%.1f초 남음", player.remaining))
-                        .monospacedDigit()
-                }.foregroundStyle(dim)
-                HStack(spacing: 24) {
-                    Button { player.jump(to: player.index - 1, now: now) } label: {
-                        Image(systemName: "backward.end.fill").frame(width: 28, height: 36)
-                    }.keyboardShortcut(.leftArrow, modifiers: []).disabled(player.index == 0).help("이전 (←)")
-                    Button { player.toggle(now) } label: {
-                        HStack(spacing: 9) {
-                            Image(systemName: player.playing ? "pause.fill" : "play.fill")
-                            Text(player.playing ? "일시정지" : player.finished ? "다시 보기" : "이어보기")
-                            Text("Space").font(.caption).padding(.horizontal, 5).padding(.vertical, 2)
-                                .background(.white.opacity(0.17), in: RoundedRectangle(cornerRadius: 4))
-                        }
-                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
-                        .frame(width: 166, height: 40).background(accent, in: Capsule())
-                        .contentShape(Capsule())
-                    }.keyboardShortcut(.space, modifiers: [])
-                    Button { player.jump(to: player.index + 1, now: now) } label: {
-                        Image(systemName: "forward.end.fill").frame(width: 28, height: 36)
-                    }.keyboardShortcut(.rightArrow, modifiers: []).disabled(player.index == Step.all.count - 1)
-                        .help("다음 (→)")
-                }
-            }.buttonStyle(.plain).font(.system(size: 14, weight: .medium))
-        }
-    }
-}
-
-struct Console: View {
-    let step: Step
-    let output: String
-
-    // 두 초안을 함께 보여줄 때는 앞에서 설명한 Git 상태를 접고 결과에 집중한다.
-    private var lines: [String] {
-        let rows = output.split(separator: "\n").map(String.init).filter { !$0.allSatisfy { $0 == "-" } }
-        if let summary = rows.firstIndex(of: "변경 요약") {
-            return Array(rows[summary...])
-        }
-        return rows
-    }
-
-    private func color(_ line: String) -> Color {
-        if line.hasPrefix("## ") || ["Commit Message", "PR Title", "PR Body", "변경 요약"].contains(line) {
-            return Color(red: 0.69, green: 0.76, blue: 1.0)
-        }
-        if line.hasPrefix("API 요청") || line.hasPrefix("분석 대상") || line == "OK" { return mint }
-        if line.hasPrefix("부분 요약") || line.hasPrefix("보호 파일") { return .yellow }
-        return Color(white: 0.94)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text("❯").foregroundStyle(mint)
-                Text(step.command).foregroundStyle(.white).textSelection(.enabled)
-                Spacer(minLength: 0)
-            }
-            .font(.system(size: 16, weight: .semibold, design: .monospaced))
-            .padding(.horizontal, 23).padding(.vertical, 17)
-            .background(.white.opacity(0.065))
-            ScrollView {
-                VStack(alignment: .leading, spacing: lines.count > 12 ? 5 : 9) {
-                    ForEach(lines.indices, id: \.self) { i in
-                        Text(verbatim: lines[i]).foregroundStyle(color(lines[i])).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .font(.system(size: lines.count > 12 ? 14 : 16, design: .monospaced))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .textSelection(.enabled).padding(20)
-            }
-        }
-        .background(Color(red: 0.075, green: 0.095, blue: 0.16), in: RoundedRectangle(cornerRadius: 16))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 }

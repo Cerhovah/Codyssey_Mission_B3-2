@@ -1,5 +1,7 @@
 # 보너스 과제 검증 기록
 
+> 초기 CLI 제출 시점의 기록입니다. 이후 추가한 Swift 라이브 시연과 A/B 비교 방법은 [현재 실행 안내](../README.md#swift-라이브-시연)에서 확인하세요. 아래의 저장된 초안은 파라미터 비교 결과가 아닙니다.
+
 [README](../README.md) · [터미널 기록과 화면 8장](terminal.md) · [코드 리뷰 10문답](review.md) · [실제 PR #3](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/3)
 
 | 항목 | 확인한 결과 | 증빙 |
