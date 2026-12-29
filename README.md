@@ -58,8 +58,8 @@ macOS에서 저장소의 **`Demo.command`를 더블클릭**하거나 아래 명�
 Python CLI에는 Swift가 필요하지 않습니다. macOS와 Linux에서 Python 3.10 이상과 Git을 준비하세요. 추가 패키지를 설치할 필요가 없습니다.
 
 ```bash
-git clone https://github.com/Cerhovah/ai-gitgen.git
-cd ai-gitgen
+git clone https://github.com/Cerhovah/Codyssey_Mission_B3-2.git
+cd Codyssey_Mission_B3-2
 python3 --version
 git --version
 python3 -m venv .venv
@@ -67,7 +67,7 @@ source .venv/bin/activate
 python main.py both --dry-run
 ```
 
-비공개 저장소에 접근할 수 있는 계정이 필요합니다. 이미 복제했다면 저장소 루트에서 시작하세요. 기본 Python이 3.10 미만이면 `python3.12 -m venv .venv`처럼 설치된 버전을 지정합니다.
+이미 복제했다면 저장소 루트에서 시작하세요. 기본 Python이 3.10 미만이면 `python3.12 -m venv .venv`처럼 설치된 버전을 지정합니다.
 
 > [!TIP]
 > 복제 직후에 `변경 사항이 없습니다`가 나오는 것은 정상입니다. `python -m tests.demo_sample both --dry-run`으로 예제 변경 7줄과 마스킹 결과를 바로 확인할 수 있습니다.
@@ -116,6 +116,13 @@ python main.py both --why "금액 오류가 있어도 다음 거래를 저장한
 python main.py commit --model gpt-5.4-mini --temperature 0.2 --max-tokens 800
 python main.py pr --convention team --safe-mode --max-files 5 --max-lines 100
 ```
+
+같은 diff에서 옵션 하나씩 바꿔 실험하고 설정을 기록할 수 있도록 생성 옵션을 CLI에 노출했습니다.
+
+- **`--temperature`**는 표현의 다양성을 조절합니다. 기본값 0.2는 일관된 표현을 유도합니다. 값을 높이면 더 다양한 제목을 탐색할 수 있습니다.
+- **`--max-tokens`**는 생성 토큰의 상한입니다. 기본값은 800이며, 너무 낮으면 PR의 기대 결과까지 쓰기 전에 JSON이 잘릴 수 있습니다. 입력과 출력은 모델의 컨텍스트 창을 공유합니다. 미리보기에서 빠진 diff는 출력 한도를 늘려도 되살릴 수 없습니다.
+
+[생성 옵션과 설계 결합도](docs/review.md#temperature와-표현의-일관성) · [입력 누락과 출력 절단 구별하기](docs/review.md#max-tokens와-컨텍스트) · [실제 커밋과 PR의 stdout](docs/evidence.md#저장한-stdout-원문)
 
 <details>
 <summary><strong>옵션 전체 보기</strong> · 기본값과 입력 범위</summary>
@@ -215,7 +222,7 @@ PR Body
 | [기본 규칙](docs/drafts/commit-default.txt) | 금액 자릿수 초과 행 건너뛰기 |
 | [팀 규칙](docs/drafts/commit-team.txt) | **fix:** 금액 자릿수 제한 오류 처리 |
 
-`team`은 `feat: `, `fix: `, `docs: ` 중 하나와 스코프 없는 한국어 제목을 요구합니다. 두 모드 모두 커밋은 50자 권장·최대 72자, PR은 최대 80자입니다. PR 본문에는 **Why → What → How to Test** 순서로 불릿을 붙입니다.
+`team`은 `feat: `, `fix: `, `docs: ` 중 하나와 스코프 없는 한국어 제목을 요구합니다. 두 모드 모두 커밋은 50자 권장·최대 72자, PR은 최대 80자입니다. 초과하면 접두사와 말줄임표(`…`)를 포함해 한도 안으로 줄입니다. PR 본문에는 **Why → What → How to Test** 순서로 불릿을 붙입니다. How to Test의 각 항목에는 `조건 → 기대 결과`가 필요합니다.
 
 <details>
 <summary>규칙을 정한 근거 · 커밋 10건과 PR 2건</summary>
@@ -238,6 +245,8 @@ PR에도 접두사 세 종류를 허용하는 규칙은 커밋 관행을 확장�
 | 04 | [api.py](api.py) | 지시문과 데이터를 분리해 HTTPS로 보내고 응답 JSON을 읽습니다. |
 | 05 | [drafts.py](drafts.py) | 제목과 불릿을 검사하고 복사할 문자열을 조립합니다. |
 
+프롬프트는 diff와 변경 이유에서 어떤 내용을 뽑을지 지시하고, JSON 스키마는 필드와 자료형을 정합니다. 파이썬은 각 값이 유효한지 확인한 뒤 제목과 불릿을 조립합니다. 이렇게 분리하면 Git 수집 방식은 그대로 두고 팀 규칙을 바꾸거나, API를 호출하지 않고도 잘못된 응답을 테스트할 수 있습니다. [자동 재생성 대신 후처리를 선택한 이유](docs/review.md#자동-재생성-대신-후처리를-선택한-이유)를 정확도·제어성·효율성으로 나눠 설명했습니다.
+
 <details>
 <summary>REST 요청과 오류 처리</summary>
 
@@ -245,7 +254,21 @@ PR에도 접두사 세 종류를 허용하는 규칙은 커밋 관행을 확장�
 
 [JSON 스키마](https://developers.openai.com/api/docs/guides/structured-outputs)는 필요한 필드를 지정하고 파이썬은 빈 제목, 누락된 불릿, 잘린 응답을 검사합니다. 최종 사실관계는 사람이 검토합니다.
 
-종료 코드 0은 정상 종료, 1은 Git·키·요청·응답 오류, 2는 잘못된 옵션입니다. 401은 키, 403은 권한, 429는 한도, 5xx는 서버 상태를 확인하세요. 연결 실패와 시간 초과는 따로 안내합니다.
+### 종료 코드와 오류 예시
+
+| 상황 | stderr 메시지 또는 확인 사항 | 종료 코드 | API 시도 |
+| --- | --- | ---: | ---: |
+| 변경 없음 | `변경 사항이 없습니다` · 키 검사 없이 정상 종료 | 0 | 0회 |
+| 미리보기 또는 분석 대상 없음 | 선택 범위와 제외 사유 확인 | 0 | 0회 |
+| 초안 생성 성공 | stdout에 완성된 초안 출력 | 0 | 1회 |
+| 분석할 변경이 있고 키가 없는 일반 실행 | `오류 · 환경변수 AI_API_KEY에 OpenAI API 키를 설정하세요.` | 1 | 0회 |
+| Git 오류 또는 요청 준비 실패 | 저장소 루트·충돌·변경 이유 길이 확인 | 1 | 0회 |
+| HTTP 오류 | 401 인증, 403 권한, 429 요청 한도, 5xx 서버 상태 확인 | 1 | 1회 |
+| 네트워크 오류 | `API 연결 실패` 또는 `API 요청 시간 초과` | 1 | 1회 |
+| 잘린 응답 또는 초안 검증 실패 | `출력이 잘렸습니다. --max-tokens를 늘리세요.` 또는 필드 오류 | 1 | 1회 |
+| 잘못된 옵션 | 예를 들어 `--temperature 2.1`은 허용 범위 초과 | 2 | 0회 |
+
+실패하면 stdout은 비어 있습니다. 실행 직후 `echo $?`로 종료 코드를 확인하세요.
 
 </details>
 
@@ -259,7 +282,7 @@ python -m unittest tests.test_safety.SafetyTests.test_synthetic_comparison
 | 확인 항목 | 결과 |
 | --- | --- |
 | [Swift 시연 검사](tests/DemoTests.swift) | `./Demo.command --check`로 5초 전환, 일시정지와 재개, 이동, 종료, 다시 보기, 8단계 출력 확인 |
-| [자동 테스트](docs/screenshots/tests.png) | Python 테스트 36개 통과 · 실패 0개 |
+| [자동 테스트](docs/evidence.md#생성-옵션과-응답-검증) | Python 3.12.13에서 39개 통과 · 실패 0개 |
 | [실제 API 출력](docs/drafts) | 커밋 2건 · PR 1건. `both`는 모의 응답과 미리보기로 확인 |
 | [이전 미션 PR #3](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/3) | CSV 오류 수정 · 테스트 59개와 실행 시나리오 8개 통과 |
 | [안전 모드 실험](docs/evidence.md#3-안전-모드-비교) | 합성 360줄 중 ON 200줄, OFF 360줄 포함 · 두 모드 모두 가짜 토큰 0개 잔존 |

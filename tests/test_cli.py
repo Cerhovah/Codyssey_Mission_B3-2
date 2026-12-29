@@ -17,7 +17,7 @@ def git(*args):
     subprocess.run(["git", *args], check=True, capture_output=True)
 
 
-def answer(command="both"):
+def sample_draft(command="both"):
     draft = {"summary": "CSV 금액 검사"}
     if command in ("commit", "both"):
         draft["commit"] = {"title": "fix: 긴 금액 처리", "changes": ["한도 초과 행 제외"]}
@@ -26,6 +26,12 @@ def answer(command="both"):
             "title": "fix: CSV 가져오기 유지", "why": ["처리가 중단됩니다."],
             "what": ["오류를 변환합니다."], "how_to_test": ["긴 금액 입력 → 행 제외"],
         }
+    return draft
+
+
+def answer(command="both", *, draft=None):
+    if draft is None:
+        draft = sample_draft(command)
     return json.dumps({"choices": [{
         "finish_reason": "stop", "message": {"content": json.dumps(draft)}
     }]}).encode()
@@ -211,6 +217,33 @@ class RequestTests(GitCase):
         self.assertEqual(self.data, original)
         self.assertIn("feat: / fix: / docs:", self.request["messages"][0]["content"])
 
+    def test_generation_options_keep_same_context(self):
+        self.cli("both")
+        baseline = self.request
+        for option, field, value in (("--temperature", "temperature", 0.8),
+                                     ("--max-tokens", "max_completion_tokens", 64)):
+            with self.subTest(option=option):
+                self.cli("both", option, str(value))
+                self.assertEqual(self.request, {**baseline, field: value})
+
+    def test_truncated_response_is_not_retried(self):
+        self.response.read.return_value = b'{"choices":[{"finish_reason":"length"}]}'
+        self.cli("both", "--max-tokens", "64", expected=1, calls=1)
+        self.assertIn("출력이 잘렸습니다. --max-tokens를 늘리세요.", self.err)
+
+    def test_invalid_pr_withholds_both_drafts(self):
+        for field, value, message in (
+            ("title", "fix(cli): 금액 처리", "팀 제목"),
+            ("why", [], "why에 불릿이 필요합니다."),
+            ("how_to_test", ["긴 금액 입력"], "조건 → 기대 결과"),
+        ):
+            with self.subTest(field=field):
+                draft = sample_draft()
+                draft["pr"][field] = value
+                self.response.read.return_value = answer(draft=draft)
+                self.cli("both", "--convention", "team", expected=1, calls=1)
+                self.assertIn(message, self.err)
+
     def test_bad_options(self):
         for option, value in [("--model", "unknown"), ("--temperature", "nan"),
                               ("--temperature", "2.1"), ("--max-tokens", "128001"),
@@ -237,7 +270,7 @@ class RequestTests(GitCase):
             self.assertIn(reason, self.err)
 
     def test_incomplete_or_invalid_response(self):
-        for payload in [b"{", b"[]", b'{"choices":[{"finish_reason":"length"}]}',
+        for payload in [b"{", b"[]",
                         b'{"choices":[{"finish_reason":"stop","message":{"content":"{hidden"}}]}']:
             self.response.read.return_value = payload
             self.cli("both", expected=1)

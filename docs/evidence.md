@@ -4,7 +4,7 @@
 
 | 항목 | 확인한 결과 | 증빙 |
 | --- | --- | --- |
-| 필수 기능 | Python 3.12.13, Git 2.53.0 · 새 복제본에서 자동 테스트 36개 통과, 실패 0개 | [테스트 화면](screenshots/tests.png) |
+| 필수 기능 | Python 3.12.13 · 보강 후 39개 통과, 실패 0개 | [추가 검사](#생성-옵션과-응답-검증) · [최초 36개 검사 화면](screenshots/tests.png) |
 | ① 이전 미션 | 오류 재현 및 수정, PR #3 등록, 테스트 59개와 실행 시나리오 8개 통과 | [수정 전후](screenshots/csv.png) · [GitHub 화면](screenshots/github-pr.png) |
 | ② 팀 컨벤션 | 커밋 10건과 PR 2건 조사, 같은 변경으로 기본·팀 커밋과 팀 PR 생성 | [커밋 비교](screenshots/commit.png) · [PR 초안](drafts/pr-team.txt) |
 | ③ 안전 모드 | 합성 12파일을 모의 전송 직전에 확인. 가짜 토큰이 두 모드 모두 0개 남음 | [비교 수치](#3-안전-모드-비교) |
@@ -140,6 +140,53 @@ fix: CSV 금액이 정수 변환 한도를 넘으면 해당 행만 건너뛰기
 - `both --dry-run`은 실제로 요청 0회를 확인했습니다. `both`의 생성 결과는 모의 HTTPS 응답으로 검증했습니다.
 - [요청 테스트](../tests/test_cli.py)는 두 커밋 요청에서 입력이 같은지, [형식 테스트](../tests/test_drafts.py)는 팀 접두사와 한글 검증이 적용되는지 검사합니다.
 
+### 저장한 stdout 원문
+
+아래 두 블록은 위 표의 팀 규칙 실행에서 저장한 표준 출력입니다. 미리보기와 요청 횟수는 stderr로 분리됩니다.
+
+**`commit --convention team`** · [저장본](drafts/commit-team.txt)
+
+```text
+변경 요약
+금액 검증에서 Python 정수 변환 자릿수 제한으로 인한 오류를 처리하고, 해당 행만 건너뛰는 동작과 안내를 문서와 테스트에 반영했다.
+
+--------------------
+
+Commit Message
+fix: 금액 자릿수 제한 오류 처리
+
+- 정수 변환 자릿수 제한을 넘는 금액을 ValidationError로 처리해 해당 행만 건너뛰도록 했다.
+- README와 CLI 테스트에 건너뛰기 동작과 기대 결과를 반영했다.
+```
+
+**`pr --convention team`** · [저장본](drafts/pr-team.txt)
+
+```text
+변경 요약
+금액 자릿수 제한 초과 시 해당 행만 건너뛰도록 import 검증과 안내 문서를 보완했다.
+
+--------------------
+
+PR Title
+fix: 금액 자릿수 초과 행 건너뛰기
+
+--------------------
+
+PR Body
+## Why
+- Python 정수 변환 자릿수 제한을 넘는 금액 입력이 전체 import를 막지 않도록 처리해야 한다.
+- README의 import 동작 설명이 실제 예외 처리와 맞도록 정리할 필요가 있다.
+
+## What
+- 금액 검증에서 정수 변환 시 자릿수 제한 초과를 별도 오류로 처리한다.
+- README에 자릿수 제한 초과 시 해당 행만 건너뛰는 동작을 추가했다.
+- CLI 테스트에 자릿수 제한 초과 행이 건너뛰어지고 다음 거래가 정상 저장되는 사례를 추가했다.
+
+## How to Test
+- 정수 변환 자릿수 제한을 넘는 금액이 포함된 CSV로 import 실행 → 해당 행은 건너뛰고 다음 유효한 행은 정상 저장된다.
+- 정상 금액만 포함된 CSV로 import 실행 → 기존과 같이 imported와 skipped가 기대한 값으로 출력된다.
+```
+
 ![기본 커밋과 팀 커밋의 실제 출력](screenshots/commit.png)
 
 [팀 PR 초안 전체 화면](screenshots/pr-draft.png) · [최종 PR 화면](screenshots/github-pr.png)
@@ -167,11 +214,42 @@ python -m unittest discover -v
 - [안전 테스트](../tests/test_safety.py)는 이름을 바꾼 보호 파일, 경로와 각 행, 변경 이유, 전체 파일·줄 제한과 두 모드의 24,000자 상한을 확인합니다.
 - 정상 응답을 모의한 테스트에서 `commit`, `pr`, `both`는 실행당 1회씩 요청했습니다. 인증·한도·서버·네트워크 오류도 재시도 없이 1회였습니다. 모델 호출 비용은 별도로 측정하지 않았습니다.
 
+### 생성 옵션과 응답 검증
+
+Python 3.12.13에서 기존 36개에 아래 [CLI 테스트](../tests/test_cli.py) 3개를 추가해 총 39개가 통과했습니다. 임시 Git 저장소와 모의 HTTPS 연결을 사용하므로 API 키나 외부 전송이 필요 없습니다.
+
+```bash
+python -m unittest -v \
+  tests.test_cli.RequestTests.test_generation_options_keep_same_context \
+  tests.test_cli.RequestTests.test_truncated_response_is_not_retried \
+  tests.test_cli.RequestTests.test_invalid_pr_withholds_both_drafts
+python -m unittest discover -q
+```
+
+첫 검사는 동일한 한 줄짜리 스테이징 diff에 `both`를 실행하고 요청 JSON 전체를 비교합니다.
+
+| CLI 설정 | 기준 요청과 다른 필드 | 지시문·diff·스키마 |
+| --- | --- | --- |
+| 기본값 | 기준값은 `temperature=0.2`, `max_completion_tokens=800` | 기준 입력 |
+| `--temperature 0.8` | `temperature`만 0.8 | 동일 |
+| `--max-tokens 64` | `max_completion_tokens`만 64 | 동일 |
+
+나머지 두 검사는 실패 응답을 주입합니다. 아래 모든 경우에 **요청 시도 1회, 자동 재요청 0회, 종료 코드 1, stdout 0자**를 확인했습니다. 64토큰이면 항상 잘린다는 뜻은 아닙니다. 실제 생성 문구나 절단 빈도는 측정하지 않았습니다.
+
+| 모의 응답 | stderr의 오류 내용 |
+| --- | --- |
+| `finish_reason="length"` | 출력이 잘렸습니다. --max-tokens를 늘리세요. |
+| 팀 PR 제목 `fix(cli): 금액 처리` | 팀 제목은 feat: / fix: / docs: 와 한국어 요약이 필요합니다. |
+| 빈 Why 목록 | why에 불릿이 필요합니다. |
+| How to Test에 `긴 금액 입력`만 있음 | How to Test는 '조건 → 기대 결과' 형식으로 작성해야 합니다. |
+
+길이 초과는 [출력 테스트](../tests/test_drafts.py)에서 별도로 다룹니다. 공백 없는 한글 73자 커밋 제목은 앞 71자와 `…`로, 81자 PR 제목은 앞 79자와 `…`로 줄입니다. 단어 경계가 있으면 더 짧아질 수 있습니다.
+
 ## 5. 같은 변경으로 재현하기
 
 ### 무료 검사
 
-`ai-gitgen` 루트에서 가상환경을 활성화하고 실행합니다. [CSV 확인용 스크립트](verify_csv.py)는 B2-1의 두 버전에서 각각 임시 가계부를 만들어 결과를 비교합니다. 재현 환경은 정수 변환 한도가 4,300자리인 Python 3.12입니다.
+이 저장소 루트에서 가상환경을 활성화하고 실행합니다. [CSV 확인용 스크립트](verify_csv.py)는 B2-1의 두 버전에서 각각 임시 가계부를 만들어 결과를 비교합니다. 재현 환경은 정수 변환 한도가 4,300자리인 Python 3.12입니다.
 
 ```bash
 source .venv/bin/activate
@@ -200,3 +278,14 @@ python "$GEN" commit --convention default --safe-mode > "$WORK/commit-default.tx
 unset AI_API_KEY
 echo "$WORK"
 ```
+
+### 선택 실험 · 같은 diff에서 생성 옵션 비교
+
+위의 팀 PR 실행이 기준입니다. 동일한 스테이징 상태에서 키를 해제하기 전에 아래 두 명령을 실행하면 **유료 요청이 2회 추가**됩니다. 이 실험은 재현 절차만 제공하며 위의 모의 검사와 구분합니다.
+
+```bash
+python "$GEN" pr --convention team --temperature 0.8 --max-tokens 800 > "$WORK/pr-temperature.txt"
+python "$GEN" pr --convention team --temperature 0.2 --max-tokens 64 > "$WORK/pr-short.txt"
+```
+
+`pr-team.txt`와 첫 출력을 대조해 제목의 어휘와 강조점이 달라졌는지 살펴봅니다. 두 번째 실행에서는 종료 코드와 stderr를 함께 확인합니다. 출력이 잘리면 파일은 비고 오류가 표시됩니다. 설정당 한 번의 결과만으로 표현의 다양성이나 절단 확률을 판단하기는 어렵습니다.

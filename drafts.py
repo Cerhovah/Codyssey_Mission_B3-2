@@ -37,10 +37,10 @@ def bullets(values, section):
         line = re.sub(r"^[-*•](?:\s+|$)", "", clean(value))
         if not line:
             raise ValueError(f"{section}에 빈 불릿이 있습니다.")
-        if section == "how_to_test" and "→" in line:
-            condition, expected = line.split("→", 1)
+        if section == "how_to_test":
+            condition, _, expected = line.partition("→")
             if not condition.strip() or not expected.strip():
-                raise ValueError("테스트 조건과 기대 결과가 모두 필요합니다.")
+                raise ValueError("How to Test는 '조건 → 기대 결과' 형식으로 작성해야 합니다.")
         result.append("- " + line)
     return "\n".join(result)
 
