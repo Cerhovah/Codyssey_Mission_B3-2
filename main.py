@@ -91,6 +91,15 @@ def prepare(args):
     return body
 
 
+def require_key():
+    key = os.getenv("AI_API_KEY", "").strip()
+    if not key:
+        raise ValueError("환경변수 AI_API_KEY에 OpenAI API 키를 설정하세요.")
+    if not key.isascii() or not key.isprintable() or " " in key:
+        raise ValueError("AI_API_KEY 형식을 확인하세요.")
+    return key
+
+
 def main(argv=None):
     attempts = 0
     try:
@@ -98,11 +107,7 @@ def main(argv=None):
         body = prepare(args)
         if not body or args.dry_run:
             return 0
-        key = os.getenv("AI_API_KEY", "").strip()
-        if not key:
-            raise ValueError("환경변수 AI_API_KEY에 OpenAI API 키를 설정하세요.")
-        if not key.isascii() or not key.isprintable() or " " in key:
-            raise ValueError("AI_API_KEY 형식을 확인하세요.")
+        key = require_key()
         attempts = 1
         raw = send(body, key)
         draft = parse_response(raw)

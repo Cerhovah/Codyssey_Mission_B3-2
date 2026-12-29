@@ -1,18 +1,46 @@
 import AppKit
 import SwiftUI
 
-private let accent = Color(red: 0.29, green: 0.27, blue: 0.82)
-private let ink = Color(red: 0.09, green: 0.12, blue: 0.21)
-private let dim = Color(red: 0.36, green: 0.40, blue: 0.49)
-private let mint = Color(red: 0.40, green: 0.91, blue: 0.76)
+let navy = Color(red: 0.065, green: 0.10, blue: 0.18)
+let ink = Color(red: 0.10, green: 0.15, blue: 0.25)
+let dim = Color(red: 0.33, green: 0.39, blue: 0.49)
+let blue = Color(red: 0.19, green: 0.32, blue: 0.84)
+let teal = Color(red: 0.00, green: 0.46, blue: 0.36)
+let violet = Color(red: 0.45, green: 0.25, blue: 0.75)
+let caution = Color(red: 0.66, green: 0.29, blue: 0.02)
+let paper = Color(red: 0.95, green: 0.96, blue: 0.98)
+let outline = Color(red: 0.85, green: 0.88, blue: 0.92)
 
+extension View {
+    func panel() -> some View {
+        self.background(.white, in: RoundedRectangle(cornerRadius: 15))
+            .overlay(RoundedRectangle(cornerRadius: 15).stroke(outline))
+    }
+    func tagStyle(_ color: Color) -> some View {
+        self.font(.system(size: 12, weight: .semibold)).foregroundStyle(color)
+            .padding(.horizontal, 9).padding(.vertical, 5)
+            .background(color.opacity(0.09), in: Capsule())
+    }
+}
+
+struct ActionStyle: ButtonStyle {
+    @Environment(\.isEnabled) var enabled
+    var filled = false
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.system(size: 14, weight: .semibold))
+            .padding(.horizontal, 14).frame(height: 36)
+            .foregroundStyle(filled ? Color.white : blue)
+            .background(filled ? blue : blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
+            .opacity(!enabled ? 0.4 : configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+#if !CHECK
 @main
 struct DemoApp: App {
     var body: some Scene {
-        Window("ai-gitgen", id: "demo") {
+        Window("ai-gitgen  ·  실시간 Git 실습", id: "lab") {
             Showcase()
-                .frame(minWidth: 940, minHeight: 610)
-                .preferredColorScheme(.light)
                 .onAppear {
                     NSApp.setActivationPolicy(.regular)
                     DispatchQueue.main.async {
@@ -21,216 +49,457 @@ struct DemoApp: App {
                     }
                 }
         }
-        .defaultSize(width: 1120, height: 690)
-        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1220, height: 770)
+        .windowResizability(.contentMinSize)
     }
 }
+#endif
 
 struct Showcase: View {
-    @State private var player = Playback()
-    @State private var outputs: [String] = []
-    @State private var errorMessage = ""
-    @State private var loading = 0
-    private let timer = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
-    private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
-    private var step: Step { Step.all[player.index] }
+    @StateObject var lab = Lab()
+    @State private var connection = false
+    @State private var concept: Concept?
+    @State private var guide = false
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
-            Divider()
-            if !errorMessage.isEmpty {
-                VStack(alignment: .leading, spacing: 16) {
-                    Label("명령 실행을 확인하세요", systemImage: "exclamationmark.triangle")
-                        .font(.title2.bold())
-                    ScrollView { Text(errorMessage).textSelection(.enabled) }
-                    Button("다시 시도") { Task { await load() } }
-                }.padding(32).frame(maxWidth: .infinity)
-            } else if outputs.isEmpty {
-                VStack(spacing: 16) {
-                    ProgressView()
-                    Text("시연 준비 중   \(loading) / \(Step.all.count)").font(.headline)
-                    Text("예제 저장소와 테스트 결과를 준비합니다.").foregroundStyle(dim)
-                }.frame(maxWidth: .infinity)
-            } else {
-                VStack(alignment: .leading, spacing: 18) {
-                    heading
-                    Console(step: step, output: outputs[player.index])
-                        .id(player.index)
-                    controls
-                }.padding(.horizontal, 32).padding(.vertical, 26)
-            }
-        }
-        .foregroundStyle(ink)
-        .background(Color.white)
-        .task { await load() }
-        .onReceive(timer) { _ in
-            if player.playing { player.tick(now) }
-        }
-    }
-
-    // 먼저 결과를 모두 준비해 명령 실행 시간이 발표 시간에 섞이지 않게 한다.
-    private func load() async {
-        errorMessage = ""
-        loading = 0
-        var results: [String] = []
-        do {
-            for step in Step.all {
-                let text = try await Task.detached { try step.run() }.value
-                results.append(text)
-                loading += 1
-            }
-            outputs = results
-            player.toggle(now)
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                Image(systemName: "terminal.fill").font(.system(size: 25)).foregroundStyle(accent)
-                Text("ai-gitgen").font(.system(size: 23, weight: .bold, design: .rounded))
-            }.padding(.leading, 10).padding(.bottom, 14)
-
-            ForEach(Step.all.indices, id: \.self) { i in
-                if [0, 2, 6].contains(i) {
-                    Text(i == 0 ? "입력" : i == 2 ? "초안" : "검증")
-                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(dim)
-                        .padding(.leading, 11).padding(.top, 12).padding(.bottom, 2)
-                }
-                let selected = i == player.index
-                Button {
-                    player.jump(to: i, now: now)
-                } label: {
-                    HStack(spacing: 12) {
-                        Text(String(format: "%02d", i + 1))
-                            .font(.system(size: 13, weight: .medium, design: .monospaced))
-                        Text(Step.all[i].title).font(.system(size: 15, weight: selected ? .bold : .medium))
+        VStack(spacing: 0) {
+            header
+            VStack(spacing: 14) {
+                Pipeline(lab: lab, selected: $concept)
+                if !lab.problem.isEmpty {
+                    HStack {
+                        Label(lab.problem, systemImage: "exclamationmark.triangle").foregroundStyle(caution)
                         Spacer()
-                        if selected { Circle().frame(width: 6, height: 6) }
-                    }
-                    .padding(.horizontal, 11).frame(height: 39)
-                    .foregroundStyle(selected ? accent : dim)
-                    .background(selected ? accent.opacity(0.10) : Color.clear)
-                    .clipShape(RoundedRectangle(cornerRadius: 9))
-                    .contentShape(Rectangle())
-                }.buttonStyle(.plain).disabled(outputs.isEmpty)
-            }
-
-            Spacer()
-            Label("외부 전송 없음", systemImage: "lock.shield")
-                .font(.system(size: 13, weight: .medium)).foregroundStyle(dim)
-                .padding(.leading, 10)
-        }
-        .padding(.horizontal, 17).padding(.vertical, 27)
-        .frame(width: 221)
-        .background(Color(red: 0.96, green: 0.97, blue: 0.985).ignoresSafeArea())
-    }
-
-    private var heading: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text(String(format: "STEP  %02d / %02d", player.index + 1, Step.all.count))
-                    .font(.system(size: 13, weight: .bold, design: .monospaced))
-                    .foregroundStyle(accent)
-                Spacer()
-                Label(step.source, systemImage: step.savedFile == nil ? "terminal" : "doc.text")
-                    .font(.system(size: 13, weight: .medium)).foregroundStyle(dim)
-            }
-            Text(step.title).font(.system(size: 30, weight: .bold))
-            Text(step.explanation).font(.system(size: 16)).foregroundStyle(dim)
-        }
-    }
-
-    private var controls: some View {
-        VStack(spacing: 15) {
-            GeometryReader { proxy in
-                Capsule().fill(accent.opacity(0.12))
-                    .overlay(alignment: .leading) {
-                        Capsule().fill(accent)
-                            .frame(width: proxy.size.width * (1 - player.remaining / Playback.duration))
-                    }
-            }.frame(height: 4)
-            ZStack {
-                HStack {
-                    Button { player.jump(to: 0, now: now) } label: {
-                        Label("처음으로", systemImage: "arrow.counterclockwise")
-                    }.keyboardShortcut("r", modifiers: []).help("처음으로 (R)")
-                    Spacer()
-                    Text(player.finished ? "시연 완료" : String(format: "%.1f초 남음", player.remaining))
-                        .monospacedDigit()
-                }.foregroundStyle(dim)
-                HStack(spacing: 24) {
-                    Button { player.jump(to: player.index - 1, now: now) } label: {
-                        Image(systemName: "backward.end.fill").frame(width: 28, height: 36)
-                    }.keyboardShortcut(.leftArrow, modifiers: []).disabled(player.index == 0).help("이전 (←)")
-                    Button { player.toggle(now) } label: {
-                        HStack(spacing: 9) {
-                            Image(systemName: player.playing ? "pause.fill" : "play.fill")
-                            Text(player.playing ? "일시정지" : player.finished ? "다시 보기" : "이어보기")
-                            Text("Space").font(.caption).padding(.horizontal, 5).padding(.vertical, 2)
-                                .background(.white.opacity(0.17), in: RoundedRectangle(cornerRadius: 4))
+                        if lab.practice == nil {
+                            Button("다시 준비") { Task { await lab.setup() } }
                         }
-                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
-                        .frame(width: 166, height: 40).background(accent, in: Capsule())
-                        .contentShape(Capsule())
-                    }.keyboardShortcut(.space, modifiers: [])
-                    Button { player.jump(to: player.index + 1, now: now) } label: {
-                        Image(systemName: "forward.end.fill").frame(width: 28, height: 36)
-                    }.keyboardShortcut(.rightArrow, modifiers: []).disabled(player.index == Step.all.count - 1)
-                        .help("다음 (→)")
+                    }
                 }
-            }.buttonStyle(.plain).font(.system(size: 14, weight: .medium))
+                if lab.compare {
+                    comparison
+                } else {
+                    GeometryReader { proxy in
+                        HStack(spacing: 16) {
+                            InputPane(lab: lab).frame(width: proxy.size.width * 0.46)
+                            OutputPane(lab: lab, card: lab.last, name: lab.b == nil ? "A" : "B")
+                        }
+                    }
+                }
+                ControlBar(lab: lab)
+            }.padding(.horizontal, 22).padding(.vertical, 17)
+        }
+        .frame(minWidth: 1070, minHeight: 675)
+        .foregroundStyle(ink).background(paper).tint(blue).preferredColorScheme(.light)
+        .task {
+            await lab.setup()
+            while !Task.isCancelled {
+                await lab.scan()
+                try? await Task.sleep(nanoseconds: 850_000_000)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+            lab.cleanup()
+        }
+        .onDisappear { lab.cleanup() }
+        .sheet(isPresented: $connection) { ConnectionSheet(lab: lab) }
+        .sheet(item: $concept) { topic in Diagram(lab: lab, topic: topic) }
+        .sheet(isPresented: $guide) { Guide(lab: lab) }
+    }
+
+    private var header: some View {
+        HStack(spacing: 16) {
+            Image(systemName: "point.3.connected.trianglepath.dotted")
+                .font(.system(size: 24, weight: .bold)).foregroundStyle(.mint)
+            Text("ai-gitgen").font(.system(size: 24, weight: .bold, design: .rounded))
+            Divider().frame(height: 24).overlay(.white.opacity(0.3))
+            ForEach([false, true], id: \.self) { real in
+                Button { if real != lab.workspace { lab.switchFolder(real) } } label: {
+                    Label(real ? "현재 저장소" : "실습 사본", systemImage: real ? "folder" : "square.on.square")
+                        .font(.system(size: 14, weight: .semibold))
+                        .padding(.horizontal, 12).frame(height: 34)
+                        .background(real == lab.workspace ? .white.opacity(0.17) : .clear,
+                                    in: RoundedRectangle(cornerRadius: 8))
+                }.disabled(lab.busy)
+            }
+            Spacer()
+            Button { guide = true } label: { Label("실습 순서", systemImage: "questionmark.circle") }
+            Text("API \(lab.attempts)회").monospacedDigit().foregroundStyle(.white.opacity(0.75))
+            Button { connection = true } label: {
+                HStack(spacing: 8) {
+                    Circle().fill(lab.verified ? Color.mint : Color.orange).frame(width: 8, height: 8)
+                    Text(lab.live ? (lab.verified ? "OpenAI 응답 확인" : "키 입력 · 응답 미확인") +
+                        (lab.automatic ? " · 자동" : " · 수동") : "AI 미연결 · 키 입력")
+                    Image(systemName: "slider.horizontal.3")
+                }.font(.system(size: 14, weight: .semibold)).padding(.horizontal, 14).frame(height: 36)
+                    .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+            }.disabled(lab.busy)
+        }.buttonStyle(.plain).foregroundStyle(.white)
+            .padding(.horizontal, 24).frame(height: 64).background(navy)
+    }
+
+    private var comparison: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Button { lab.compare = false } label: { Label("코드로 돌아가기", systemImage: "arrow.left") }
+                Spacer()
+                Label("동일한 diff   +\(lab.snapshot?.additions ?? 0)   −\(lab.snapshot?.deletions ?? 0)",
+                      systemImage: "lock.fill").tagStyle(teal)
+                if let a = lab.a, let b = lab.b {
+                    Text(difference(a.settings, b.settings)).tagStyle(blue)
+                }
+                Spacer()
+                Button("B를 새 기준으로") { lab.useB() }.disabled(lab.b?.response.commit == nil || lab.busy)
+            }.buttonStyle(.plain).foregroundStyle(blue).font(.headline)
+            HStack(spacing: 16) {
+                OutputPane(lab: lab, card: lab.a, name: "A")
+                OutputPane(lab: lab, card: lab.b, name: "B")
+            }
+        }
+    }
+
+    private func difference(_ a: Options, _ b: Options) -> String {
+        if a == b { return "같은 설정으로 재생성" }
+        if a.temperature == b.temperature { return "max-tokens만 변경" }
+        if a.limit == b.limit { return "temperature만 변경" }
+        return "두 옵션 모두 변경"
+    }
+}
+
+struct InputPane: View {
+    @ObservedObject var lab: Lab
+    @State private var value = "100"
+    @State private var context = false
+    @State private var restore = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack {
+                Text(lab.workspace ? lab.root.lastPathComponent : "main.py").font(.title2.bold())
+                if let sample = lab.practice, !lab.workspace {
+                    Text("L\(sample.line)").tagStyle(blue)
+                }
+                Spacer()
+                Button { openEditor() } label: { Label("VS Code", systemImage: "arrow.up.right.square") }
+                    .buttonStyle(.plain).foregroundStyle(blue).disabled(lab.folder == nil)
+            }
+            if lab.workspace {
+                Text("추적 파일을 수정한 뒤 ⌘S로 저장하세요. 스테이징한 변경이 있으면 그 범위만 사용합니다.")
+                    .foregroundStyle(dim).fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack {
+                    Text(lab.snapshot == nil ? "기본 분석 줄 수를 바꿔 보세요" : "저장된 변경을 확인하세요").font(.headline)
+                    Spacer()
+                    Button("사본 복원") { restore = true }.disabled(lab.practice == nil || lab.busy)
+                }
+                if let number = lab.snapshot?.newLimit {
+                    VStack(spacing: 7) {
+                        ForEach(0..<2) { i in
+                            let n = i == 0 ? 200 : number
+                            HStack {
+                                Text(i == 0 ? "변경 전" : "변경 후").foregroundStyle(dim)
+                                GeometryReader { proxy in
+                                    Capsule().fill(i == 0 ? dim.opacity(0.55) : teal)
+                                        .frame(width: proxy.size.width * CGFloat(n) / CGFloat(max(number, 200)))
+                                }.frame(height: 10)
+                                Text("\(n)줄").monospacedDigit().frame(minWidth: 54, alignment: .trailing)
+                            }
+                        }
+                    }.padding(12).background(paper, in: RoundedRectangle(cornerRadius: 10))
+                } else if lab.snapshot == nil {
+                    HStack(spacing: 9) {
+                        Text("--max-lines").font(.system(.body, design: .monospaced).bold())
+                        Text("200").foregroundStyle(dim)
+                        Image(systemName: "arrow.right").foregroundStyle(blue)
+                        TextField("100", text: $value).frame(width: 58).font(.title3.monospacedDigit())
+                            .disabled(lab.snapshot != nil || lab.busy)
+                            .onSubmit { apply() }
+                        Spacer(minLength: 2)
+                        Button("한 줄 수정") { apply() }
+                            .buttonStyle(ActionStyle(filled: true))
+                            .disabled(lab.snapshot != nil || lab.practice == nil || lab.busy)
+                    }.padding(12).background(paper, in: RoundedRectangle(cornerRadius: 10))
+                }
+            }
+            HStack {
+                Label("Git diff", systemImage: "plus.forwardslash.minus").font(.headline)
+                if let data = lab.snapshot {
+                    Text("+\(data.additions)").foregroundStyle(teal)
+                    Text("−\(data.deletions)").foregroundStyle(.red)
+                    Spacer()
+                    Toggle("문맥 포함", isOn: $context).toggleStyle(.checkbox)
+                }
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let data = lab.snapshot {
+                        ForEach(data.files.indices, id: \.self) { i in
+                            let file = data.files[i]
+                            Text("\(file.status)   \(file.path)").foregroundStyle(.white.opacity(0.74))
+                            ForEach(file.diff.indices, id: \.self) { j in
+                                let line = file.diff[j]
+                                if context || line.hasPrefix("+") || line.hasPrefix("-") {
+                                    code(line)
+                                }
+                            }
+                        }
+                    } else if lab.workspace {
+                        Text(lab.log.isEmpty ? "Git 확인 중…" : lab.log).foregroundStyle(.white)
+                    } else {
+                        Text("수정할 위치  ·  main.py").foregroundStyle(.white.opacity(0.7))
+                        code("  parser.add_argument(\"--max-lines\",")
+                        code("      type=int, default=200, …)")
+                        Text("↑  default 뒤의 숫자만 바꾸세요.").foregroundStyle(.mint)
+                    }
+                }
+                .font(.system(size: 14, design: .monospaced)).lineSpacing(3)
+                .textSelection(.enabled).padding(13).frame(maxWidth: .infinity, alignment: .leading)
+            }.background(navy, in: RoundedRectangle(cornerRadius: 11))
+            Label(lab.snapshot?.partial == true ? "부분 요약 · 일부 변경 제외" :
+                    lab.workspace ? "원본 읽기 전용 · 자동 커밋 없음" : "임시 Git 저장소 · 종료하면 사본 삭제",
+                  systemImage: lab.snapshot?.partial == true ? "exclamationmark.triangle" : "lock.shield")
+                .foregroundStyle(lab.snapshot?.partial == true ? caution : dim)
+        }
+        .padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).panel()
+        .alert("실습 사본의 수정 내용을 지울까요?", isPresented: $restore) {
+            Button("취소", role: .cancel) {}
+            Button("복원", role: .destructive) { lab.settings = Options(); lab.edit("200"); value = "100" }
+        } message: { Text("임시 main.py를 처음 상태로 되돌리고 비교 결과를 비웁니다.") }
+    }
+
+    private func code(_ line: String) -> some View {
+        let color: Color = line.hasPrefix("+") ? .mint :
+            line.hasPrefix("-") ? Color(red: 1, green: 0.62, blue: 0.64) : .white
+        return Text(verbatim: line).foregroundStyle(color)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(5).frame(maxWidth: .infinity, alignment: .leading)
+            .background(color.opacity(color == .white ? 0 : 0.09), in: RoundedRectangle(cornerRadius: 4))
+    }
+
+    private func apply() {
+        guard lab.snapshot == nil, !lab.busy else { return }
+        if Int(value) == 200 { lab.problem = "기존 값 200과 다른 숫자를 입력하세요." }
+        else { lab.edit(value) }
+    }
+
+    private func openEditor() {
+        guard let url = lab.workspace ? lab.folder : lab.practice?.file else { return }
+        if let editor = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.microsoft.VSCode") {
+            NSWorkspace.shared.open([url], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
+        } else { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+    }
+}
+
+struct OutputPane: View {
+    @ObservedObject var lab: Lab
+    let card: ResultCard?
+    let name: String
+    @State private var copied = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 9) {
+                Text(name).font(.headline).foregroundStyle(.white).frame(width: 26, height: 26)
+                    .background(name == "A" ? blue : violet, in: RoundedRectangle(cornerRadius: 7))
+                Text(name == "A" ? "기준 초안" : "비교 초안").font(.title3.bold())
+                if let card { Text(card.settings.label).font(.system(size: 13, design: .monospaced)) }
+                Spacer()
+                if lab.live { Text("OpenAI").tagStyle(teal) }
+                else { Text("연습용 예시").tagStyle(caution) }
+            }
+            Divider()
+            if let card {
+                if let error = card.response.error {
+                    VStack(spacing: 14) {
+                        Image(systemName: "exclamationmark.triangle").font(.largeTitle).foregroundStyle(caution)
+                        Text(error).font(.title3.bold()).multilineTextAlignment(.center)
+                        Text("부분 초안은 표시하지 않습니다.").foregroundStyle(dim)
+                        if error.contains("잘렸습니다") {
+                            Button("800토큰으로 설정") { lab.settings.tokens = "800" }.buttonStyle(ActionStyle())
+                        }
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            if lab.compare, let summary = card.response.summary {
+                                Text(summary).foregroundStyle(dim)
+                            }
+                            section("Commit Message", card.response.commit ?? "", "arrow.triangle.branch", teal)
+                            Divider()
+                            let pr = (card.response.title ?? "") + "\n\n" + (card.response.pr ?? "")
+                            section("Pull Request", pr, "arrow.triangle.pull", violet)
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 18)
+                    }.id(card.seconds)
+                }
+                HStack {
+                    if card.live {
+                        Text(String(format: "%.1f초", card.seconds))
+                        if let count = card.response.used { Text("· 생성 \(count)토큰") }
+                    } else {
+                        Text("고정 예시 · 외부 전송 0회").foregroundStyle(caution)
+                    }
+                    Spacer()
+                }.foregroundStyle(dim)
+                if !lab.compare && lab.a?.response.commit != nil {
+                    Button("A/B 비교 열기 →") { lab.compare = true }
+                        .buttonStyle(.plain).foregroundStyle(blue).font(.headline)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            } else {
+                VStack(spacing: 15) {
+                    if lab.waiting || lab.busy {
+                        ProgressView()
+                    } else {
+                        HStack(spacing: 12) {
+                            Image(systemName: "doc.badge.plus")
+                            Image(systemName: "arrow.right").font(.body)
+                            Image(systemName: "arrow.triangle.branch")
+                            Image(systemName: "plus").font(.body)
+                            Image(systemName: "doc.richtext")
+                        }.font(.system(size: 31)).foregroundStyle(blue)
+                    }
+                    Text(emptyTitle).font(.system(size: 21, weight: .bold))
+                    Text(emptyHint).font(.system(size: 15)).foregroundStyle(dim)
+                        .multilineTextAlignment(.center).lineSpacing(4)
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity).panel()
+    }
+
+    private var emptyTitle: String {
+        if lab.busy { return "커밋과 PR 생성 중" }
+        if lab.waiting { return "변경 확인 중" }
+        if lab.compare { return "옵션 하나를 바꿔 보세요" }
+        if lab.snapshot != nil { return "전송할 diff를 확인하세요" }
+        return "한 번의 변경으로 커밋과 PR 만들기"
+    }
+    private var emptyHint: String {
+        if lab.compare { return "아래에서 표현 다양성 또는 출력 한도를 선택한 뒤\nB를 생성하세요. 왼쪽 A는 그대로 유지됩니다." }
+        if lab.live { return lab.automatic ? "저장한 변경이 안정되면 자동으로 한 번 요청합니다." : "아래 생성 버튼을 누르면 한 번 요청합니다." }
+        if lab.workspace { return "추적 파일을 저장하고 A 생성을 눌러 보세요.\n실제 AI는 오른쪽 위에서 연결합니다." }
+        return "왼쪽 ‘한 줄 수정’으로 연습할 수 있습니다.\n실제 생성은 오른쪽 위 ‘키 입력’에서 켜세요."
+    }
+
+    private func section(_ title: String, _ body: String, _ icon: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Label(title, systemImage: icon).foregroundStyle(color).font(.headline)
+                Spacer()
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(body, forType: .string)
+                    copied = title
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) { copied = "" }
+                } label: {
+                    Label(copied == title ? "복사됨" : "복사", systemImage: copied == title ? "checkmark" : "doc.on.doc")
+                }.buttonStyle(.plain).foregroundStyle(dim)
+            }
+            let lines = body.components(separatedBy: "\n").filter { !$0.isEmpty }
+            ForEach(lines.indices, id: \.self) { i in
+                let header = lines[i].hasPrefix("## ")
+                Text(verbatim: header ? String(lines[i].dropFirst(3)) : lines[i])
+                    .font(.system(size: i == 0 ? 17 : 14, weight: header || i == 0 ? .bold : .regular))
+                    .foregroundStyle(header ? color : ink).lineSpacing(3).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }
 
-struct Console: View {
-    let step: Step
-    let output: String
-
-    // 두 초안을 함께 보여줄 때는 앞에서 설명한 Git 상태를 접고 결과에 집중한다.
-    private var lines: [String] {
-        let rows = output.split(separator: "\n").map(String.init).filter { !$0.allSatisfy { $0 == "-" } }
-        if let summary = rows.firstIndex(of: "변경 요약") {
-            return Array(rows[summary...])
-        }
-        return rows
-    }
-
-    private func color(_ line: String) -> Color {
-        if line.hasPrefix("## ") || ["Commit Message", "PR Title", "PR Body", "변경 요약"].contains(line) {
-            return Color(red: 0.69, green: 0.76, blue: 1.0)
-        }
-        if line.hasPrefix("API 요청") || line.hasPrefix("분석 대상") || line == "OK" { return mint }
-        if line.hasPrefix("부분 요약") || line.hasPrefix("보호 파일") { return .yellow }
-        return Color(white: 0.94)
-    }
-
+struct ControlBar: View {
+    @ObservedObject var lab: Lab
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text("❯").foregroundStyle(mint)
-                Text(step.command).foregroundStyle(.white).textSelection(.enabled)
-                Spacer(minLength: 0)
+        HStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack {
+                    Text("temperature").bold()
+                    Spacer()
+                    Text(String(format: "%.1f", lab.settings.temperature)).font(.headline.monospacedDigit())
+                        .foregroundStyle(blue)
+                }
+                Slider(value: $lab.settings.temperature, in: 0...2, step: 0.1)
+                HStack { Text("일관성"); Spacer(); Text("표현 다양성") }.foregroundStyle(dim)
+            }.frame(maxWidth: .infinity)
+            Divider()
+            VStack(alignment: .leading, spacing: 7) {
+                Text("max-tokens").bold()
+                HStack {
+                    TextField("800", text: $lab.settings.tokens).frame(width: 85)
+                        .font(.system(size: 16, weight: .semibold, design: .monospaced))
+                    Menu("선택") {
+                        ForEach([64, 256, 800, 1600], id: \.self) { n in
+                            Button(String(n)) { lab.settings.tokens = String(n) }
+                        }
+                    }.frame(width: 66)
+                }
+                Text(lab.settings.limit == nil ? "1~128000을 입력하세요" : "생성 토큰 상한")
+                    .foregroundStyle(lab.settings.limit == nil ? caution : dim)
             }
-            .font(.system(size: 16, weight: .semibold, design: .monospaced))
-            .padding(.horizontal, 23).padding(.vertical, 17)
-            .background(.white.opacity(0.065))
-            ScrollView {
-                VStack(alignment: .leading, spacing: lines.count > 12 ? 5 : 9) {
-                    ForEach(lines.indices, id: \.self) { i in
-                        Text(verbatim: lines[i]).foregroundStyle(color(lines[i])).fixedSize(horizontal: false, vertical: true)
+            Divider()
+            VStack(alignment: .leading, spacing: 8) {
+                Text("비교 실험").bold()
+                HStack {
+                    Button("기본값") { lab.settings = Options() }
+                    Button("온도 0.9") {
+                        lab.settings = lab.a?.settings ?? Options()
+                        lab.settings.temperature = 0.9
+                        lab.compare = lab.a?.response.commit != nil
+                    }
+                    Button("한도 64") {
+                        lab.settings = lab.a?.settings ?? Options()
+                        lab.settings.tokens = "64"
+                        lab.compare = lab.a?.response.commit != nil
                     }
                 }
-                .font(.system(size: lines.count > 12 ? 14 : 16, design: .monospaced))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .textSelection(.enabled).padding(20)
+                Text("A 기준으로 한 가지씩 변경").foregroundStyle(dim)
             }
+            Divider()
+            VStack(spacing: 8) {
+                Button {
+                    Task { await lab.generate() }
+                } label: {
+                    Label(lab.busy ? "생성 중…" : (lab.a?.response.commit == nil ? "A 생성" : "B 생성"),
+                          systemImage: "sparkles").frame(minWidth: 110)
+                }.buttonStyle(ActionStyle(filled: true)).disabled(!lab.canRun)
+                Text(lab.live ? "클릭당 유료 요청 1회" : "연습 · API 사용 안 함")
+                    .foregroundStyle(lab.live ? caution : dim)
+            }
+        }.frame(height: 82).padding(.horizontal, 20).padding(.vertical, 13)
+            .panel().disabled(lab.busy)
+    }
+}
+
+struct ConnectionSheet: View {
+    @Environment(\.dismiss) var dismiss
+    @ObservedObject var lab: Lab
+    @State private var key = ProcessInfo.processInfo.environment["AI_API_KEY"] ?? ""
+    @State private var auto = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("OpenAI 연결").font(.title.bold())
+            Text("gpt-5.4-mini   ·   both   ·   팀 규칙   ·   안전 모드 ON").foregroundStyle(dim)
+            SecureField("OpenAI API 키", text: $key).textFieldStyle(.roundedBorder).font(.title3)
+            HStack {
+                Text("세션에서만 사용합니다. 첫 생성 후 응답 여부를 표시합니다.").foregroundStyle(dim)
+                Spacer()
+                Link("키 발급 ↗", destination: URL(string: "https://platform.openai.com/api-keys")!)
+            }
+            Toggle("이 저장소에서 저장 후 자동 생성", isOn: $auto).toggleStyle(.switch)
+            Label(auto ? "현재 diff와 이후 바뀌는 diff마다 유료 API를 호출합니다." : "생성 버튼을 누를 때만 유료 API를 호출합니다.",
+                  systemImage: "exclamationmark.triangle").foregroundStyle(caution)
+            Text("변경 경로와 문맥 줄도 OpenAI에 전송됩니다. 민감한 정보가 없는지 먼저 확인하세요. 마스킹은 일부 값을 놓칠 수 있습니다.")
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("연습으로 전환") { lab.configure(); dismiss() }
+                Spacer()
+                Button("취소") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(auto ? "자동 전송 켜기" : "수동 연결") {
+                    lab.configure(key: key, automatic: auto)
+                    dismiss()
+                }.buttonStyle(ActionStyle(filled: true)).disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }.padding(28).frame(width: 535)
+        .onAppear {
+            if lab.live { key = lab.key; auto = lab.automatic }
         }
-        .background(Color(red: 0.075, green: 0.095, blue: 0.16), in: RoundedRectangle(cornerRadius: 16))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 }

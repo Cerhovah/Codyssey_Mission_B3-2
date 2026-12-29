@@ -6,52 +6,35 @@
 </p>
 
 <p align="center">
-  <a href="#swift-자동-시연">Swift 자동 시연</a> &nbsp;·&nbsp;
+  <a href="#swift-실시간-실습">Swift 실시간 실습</a> &nbsp;·&nbsp;
   <a href="#1-빠른-시작">빠른 시작</a> &nbsp;·&nbsp;
   <a href="#2-명령어">명령어</a> &nbsp;·&nbsp;
   <a href="docs/evidence.md">과제 증빙</a> &nbsp;·&nbsp;
   <a href="docs/review.md">리뷰 10문답</a>
 </p>
 
-## Swift 자동 시연
+## Swift 실시간 실습
 
-macOS에서 저장소의 **`Demo.command`를 더블클릭**하거나 아래 명령을 실행하세요. 처음이라면 [빠른 시작](#1-빠른-시작)에서 저장소부터 복제하세요.
+저장소의 [main.py](main.py) 한 줄을 바꾸면 **실제 Git diff → 안전 필터 → 커밋과 PR 초안**을 한 화면에서 확인할 수 있습니다. [현장 실습 안내](docs/live-demo.md)에는 설치, API 키 입력, VS Code에서 바꿀 코드, 비교 순서와 복구 방법이 있습니다.
+
+macOS 13 이상에서 Git, Swift 컴파일러, Python 3.10 이상을 준비합니다. 저장소 루트의 **Demo.command**를 더블클릭하거나 터미널에서 실행합니다.
 
 ```bash
 ./Demo.command
 ```
 
-준비가 끝나면 명령과 결과가 **5초마다** 바뀝니다. 8단계에 약 40초가 걸리고 마지막 화면에서 멈춥니다. 토론할 때는 **스페이스바**를 누르세요. 다시 누르면 남은 시간부터 이어집니다.
+1. **실습 사본**을 선택합니다. 현재 저장소의 마지막 커밋에서 Python 파일 5개를 꺼내 별도 Git 저장소에 복사합니다.
+2. 실제 AI를 사용하려면 **AI 미연결 · 키 입력**에서 [OpenAI API 키](https://platform.openai.com/api-keys)를 입력하고 **저장 후 자동 생성 → 자동 전송 켜기**를 선택합니다. 키 없이 시작하면 연습용 고정 예시가 표시됩니다.
+3. **한 줄 수정**을 누릅니다. 사본의 `--max-lines` 기본값이 200에서 100으로 바뀝니다. 왼쪽에서 삭제·추가 각 한 줄과 비교 막대를, 오른쪽에서 기준 초안 A를 확인합니다. 수동 연결을 골랐다면 **A 생성**을 누릅니다.
+4. **온도 0.9 → B 생성**, 이어서 **한도 64 → B 생성**을 누릅니다. 같은 diff에서 기준 A를 유지한 채 한 옵션씩 비교합니다.
+5. 상단 네 단계를 클릭하면 [동료 평가 질문을 묶은 구조도](docs/review.md#동료-평가-시연-순서)가 열립니다. **코드로 돌아가기 → 사본 복원**으로 다시 시작합니다.
 
-![ai-gitgen Swift 시연 창에서 실행 명령과 결과, 단계 목록, 일시정지와 남은 시간을 보여 주는 화면](docs/swift-demo.png)
+![Swift 실습 사본에서 200줄을 100줄로 바꾼 Git diff와 오프라인 연습용 커밋과 PR](docs/swift-demo.png)
 
-| 동작 | 조작 |
-| --- | --- |
-| 일시정지 · 이어보기 | <kbd>Space</kbd> 또는 가운데 버튼 |
-| 이전 · 다음 단계 | <kbd>←</kbd> <kbd>→</kbd> 또는 양쪽 화살표 |
-| 특정 단계로 이동 | 왼쪽 목록에서 선택 |
-| 처음으로 이동 | <kbd>R</kbd> 또는 처음으로 버튼 |
-| 끝난 뒤 다시 재생 | <kbd>Space</kbd> 또는 다시 보기 버튼 |
+> [!IMPORTANT]
+> **OpenAI 응답 확인**은 실제 요청이 성공하고 출력 검증을 통과했을 때만 표시됩니다. 자동 전송을 켜면 현재 변경과 이후 감지한 새 변경마다 요청 비용이 발생할 수 있습니다. **현재 저장소**로 전환하면 자동 전송은 꺼집니다. 앱은 원본을 읽기만 하며 GitHub에 커밋이나 PR을 등록하지 않습니다.
 
-일시정지 중에 다른 단계로 이동해도 멈춘 상태가 유지됩니다. 새 단계는 다시 5초부터 시작합니다. [단계별 토론 질문](docs/review.md#동료-평가-시연-순서)도 준비했습니다.
-
-<details>
-<summary><strong>시연하는 명령과 결과의 출처</strong> · API 키와 네트워크 없이 실행</summary>
-
-[Swift 프로그램](demo/Showcase.swift)은 시작할 때 [8단계 명령 목록](demo/Playback.swift)을 읽고 결과를 준비합니다. 실제로 실행한 명령, 모의 응답, 이전에 저장한 API 출력을 화면 오른쪽 위에서 구분합니다. 이동하거나 다시 재생할 때는 준비해 둔 결과를 사용합니다.
-
-| 순서 | 보여 주는 내용 | 결과를 얻는 방법 |
-| --- | --- | --- |
-| 01–02 | 스테이징 우선 선택, 파일 제외, 7줄 중 3줄만 포함 | [임시 저장소](tests/demo_sample.py)에서 Python CLI의 `--dry-run` 실행 |
-| 03–05 | 기본 커밋, 팀 커밋, PR 제목과 본문 | 같은 B2-1 변경으로 생성해 둔 [실제 응답 3개](docs/drafts) 표시 |
-| 06 | `both`로 커밋과 PR을 한 번에 출력 | 임시 저장소에서 HTTPS 연결을 모의 객체로 교체해 실행 |
-| 07–08 | 안전 모드 비교, 전체 테스트 | 합성 데이터 검사와 `unittest` 실행 |
-
-01·02·06의 `python -m tests.demo_sample`은 연습용 저장소를 만들고 [main.py](main.py)의 `main()`을 호출합니다. 발표자의 파일이나 스테이징 영역은 변경하지 않습니다. 06의 요청 1회는 모의 연결에서 센 값입니다. 화면은 읽기 쉽도록 빈 줄과 구분선을 생략하며 06에서는 반복되는 파일 목록을 접습니다.
-
-**실행 환경**은 macOS 13 이상, Swift 컴파일러, Python 3.10 이상, Git입니다. Swift가 없다면 터미널에서 `xcode-select --install`을 실행하세요. 첫 빌드는 시간이 걸릴 수 있습니다. 창을 열지 않고 시연 순서와 결과를 확인하려면 `./Demo.command --check`를 실행하세요.
-
-</details>
+[실습 화면과 A/B 비교](docs/live-demo.md) · [Swift 상태 관리](demo/LiveDemo.swift) · [Python 연결 코드](demo/bridge.py) · [키 없이 검증하기](#6-검증과-제출-자료)
 
 ## 1. 빠른 시작
 
@@ -281,8 +264,8 @@ python -m unittest tests.test_safety.SafetyTests.test_synthetic_comparison
 
 | 확인 항목 | 결과 |
 | --- | --- |
-| [Swift 시연 검사](tests/DemoTests.swift) | `./Demo.command --check`로 5초 전환, 일시정지와 재개, 이동, 종료, 다시 보기, 8단계 출력 확인 |
-| [자동 테스트](docs/evidence.md#생성-옵션과-응답-검증) | Python 3.12.13에서 39개 통과 · 실패 0개 |
+| [Swift 시연 검사](tests/DemoTests.swift) | `./Demo.command --check`로 실제 Git 변경 감지, 자동 연습, A/B 비교, 절단 처리와 복원 확인 |
+| [자동 테스트](docs/evidence.md#생성-옵션과-응답-검증) | Python 3.12.13에서 43개 통과 · 실패 0개 |
 | [실제 API 출력](docs/drafts) | 커밋 2건 · PR 1건. `both`는 모의 응답과 미리보기로 확인 |
 | [이전 미션 PR #3](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/3) | CSV 오류 수정 · 테스트 59개와 실행 시나리오 8개 통과 |
 | [안전 모드 실험](docs/evidence.md#3-안전-모드-비교) | 합성 360줄 중 ON 200줄, OFF 360줄 포함 · 두 모드 모두 가짜 토큰 0개 잔존 |

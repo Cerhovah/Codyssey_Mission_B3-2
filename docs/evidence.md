@@ -4,7 +4,7 @@
 
 | 항목 | 확인한 결과 | 증빙 |
 | --- | --- | --- |
-| 필수 기능 | Python 3.12.13 · 보강 후 39개 통과, 실패 0개 | [추가 검사](#생성-옵션과-응답-검증) · [최초 36개 검사 화면](screenshots/tests.png) |
+| 필수 기능 | Python 3.12.13 · Swift 실습 연동 후 43개 통과, 실패 0개 | [추가 검사](#생성-옵션과-응답-검증) · [최초 36개 검사 화면](screenshots/tests.png) |
 | ① 이전 미션 | 오류 재현 및 수정, PR #3 등록, 테스트 59개와 실행 시나리오 8개 통과 | [수정 전후](screenshots/csv.png) · [GitHub 화면](screenshots/github-pr.png) |
 | ② 팀 컨벤션 | 커밋 10건과 PR 2건 조사, 같은 변경으로 기본·팀 커밋과 팀 PR 생성 | [커밋 비교](screenshots/commit.png) · [PR 초안](drafts/pr-team.txt) |
 | ③ 안전 모드 | 합성 12파일을 모의 전송 직전에 확인. 가짜 토큰이 두 모드 모두 0개 남음 | [비교 수치](#3-안전-모드-비교) |
@@ -216,7 +216,7 @@ python -m unittest discover -v
 
 ### 생성 옵션과 응답 검증
 
-Python 3.12.13에서 기존 36개에 아래 [CLI 테스트](../tests/test_cli.py) 3개를 추가해 총 39개가 통과했습니다. 임시 Git 저장소와 모의 HTTPS 연결을 사용하므로 API 키나 외부 전송이 필요 없습니다.
+Python 3.12.13에서 기존 36개에 아래 [CLI 테스트](../tests/test_cli.py) 3개와 [Swift 연동용 Python 테스트](../tests/test_bridge.py) 4개를 추가해 총 43개가 통과했습니다. 임시 Git 저장소와 모의 HTTPS 연결을 사용하므로 API 키나 외부 전송이 필요 없습니다.
 
 ```bash
 python -m unittest -v \
@@ -244,6 +244,10 @@ python -m unittest discover -q
 | How to Test에 `긴 금액 입력`만 있음 | How to Test는 '조건 → 기대 결과' 형식으로 작성해야 합니다. |
 
 길이 초과는 [출력 테스트](../tests/test_drafts.py)에서 별도로 다룹니다. 공백 없는 한글 73자 커밋 제목은 앞 71자와 `…`로, 81자 PR 제목은 앞 79자와 `…`로 줄입니다. 단어 경계가 있으면 더 짧아질 수 있습니다.
+
+### Swift 실습 검사
+
+`./Demo.command --check`는 키를 제거하고 [Swift 검사](../tests/DemoTests.swift)를 실행합니다. 실제 임시 Git 저장소에서 200 → 100 변경, 저장 감지, 연습 초안 자동 생성, A/B 옵션 비교, 잘린 결과 차단, 외부 편집 감지와 복원을 확인합니다. [Python 연동 검사](../tests/test_bridge.py)는 실제 전송 경로의 HTTPS 연결만 모의 객체로 바꿔 마스킹된 입력의 동일성, 옵션 전달, 키 누락과 검증 실패를 확인합니다. [실습 화면](live-demo.md)은 오프라인 연습 예시입니다. 이번 실습 검사에서는 유료 API를 호출하지 않았습니다.
 
 ## 5. 같은 변경으로 재현하기
 
