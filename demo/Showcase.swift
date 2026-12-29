@@ -60,6 +60,7 @@ struct Showcase: View {
     @State private var connection = false
     @State private var concept: Concept?
     @State private var guide = false
+    @State private var commands = CommandLine.arguments.contains("--demo")
 
     var body: some View {
         VStack(spacing: 0) {
@@ -93,7 +94,7 @@ struct Showcase: View {
         .task {
             await lab.setup()
             while !Task.isCancelled {
-                await lab.scan()
+                if !commands { await lab.scan() }
                 try? await Task.sleep(nanoseconds: 850_000_000)
             }
         }
@@ -103,6 +104,7 @@ struct Showcase: View {
         .onDisappear { lab.cleanup() }
         .sheet(isPresented: $connection) { ConnectionSheet(lab: lab) }
         .sheet(item: $concept) { topic in Diagram(lab: lab, topic: topic) }
+        .sheet(isPresented: $commands) { CommandGuide() }
         .sheet(isPresented: $guide) { Guide(lab: lab) }
     }
 
@@ -122,6 +124,10 @@ struct Showcase: View {
                 }.disabled(lab.busy)
             }
             Spacer()
+            Button { commands = true } label: {
+                Label("시연 명령어", systemImage: "terminal")
+                    .font(.headline).foregroundStyle(.mint)
+            }.disabled(lab.busy)
             Button { guide = true } label: { Label("실습 순서", systemImage: "questionmark.circle") }
             Text("API \(lab.attempts)회").monospacedDigit().foregroundStyle(.white.opacity(0.75))
             Button { connection = true } label: {

@@ -2,7 +2,85 @@
 
 [README](../README.md) · [구조도와 질문 10개](review.md#동료-평가-시연-순서)
 
-처음에는 아래의 **기본 실습**을 사용하세요. [고급 실습](../README.md#고급-실습--직접-편집과-두-요청-비교)은 다른 저장소를 연결하거나 평가 1-6의 두 요청을 동시에 실행해 수치를 기록할 때 사용합니다.
+## 현장 시연 10단계
+
+발표 전에 저장소 루트에서 `./Demo.command --check`로 확인합니다. 발표할 때는 **`./Demo.command --demo`**를 실행하세요. 일반 앱에서 **시연 명령어**를 눌러도 같은 창이 열립니다. **다음** 또는 왼쪽 번호로 이동합니다. 앱은 단계마다 독립된 임시 사본을 만들어서 05나 06부터 바로 시작해도 됩니다. 현재 저장소를 고치거나 새 커밋을 올리지 않습니다.
+
+| 순서 | 화면에서 설명할 내용 |
+| --- | --- |
+| 01 | 변경 없는 Git 루트에서는 키 검사 전에 종료합니다. |
+| 02 | `git status`의 M은 수정한 파일을 뜻합니다. `git diff`에서 한 줄을 삭제하고 추가한 내용을 읽습니다. |
+| 03 | `git add` 뒤에는 `git diff --cached`가 분석 대상입니다. 미리보기에서 파일 수와 마스킹 건수를 확인합니다. |
+| 04 | 연습은 건너뜁니다. 실제 요청은 환경변수로 미리 설정하거나 보안 입력 칸에 넣고 **실제 API 선택**을 누릅니다. |
+| 05 | 커밋 제목 한 줄과 핵심 변경 1~2개를 원래 diff와 비교합니다. |
+| 06 | PR 제목 한 줄과 Why, What, How to Test의 불릿을 확인합니다. 테스트 제안은 직접 실행해서 확인합니다. |
+| 07 | 모델을 mini에서 nano로, 온도를 0.2에서 0.7로, 토큰 상한을 800에서 1200으로 변경해 두 초안을 한 번에 요청합니다. |
+| 08 | 키 누락 시 오류 원인과 종료 코드 1을 확인합니다. 인증·네트워크 오류는 모의 응답으로 검사합니다. |
+| 09 | 커밋 50자 권장·72자 상한, PR 80자 상한, 빈 불릿과 잘린 응답 차단, 민감정보 제외를 테스트합니다. |
+| 10 | 앱에는 HEAD와 마지막으로 가져온 origin/main이 보입니다. 최신 GitHub 상태는 터미널의 `git ls-remote`로 확인합니다. |
+
+05~07의 **연습**은 Git과 CLI를 실행하고 [예시 응답](../demo/rehearse.py)을 사용합니다. **실제 API**는 각 단계에서 **API 실행**을 눌러야 전송됩니다. **전체 로그**에서 변경 요약, 헤더와 요청 횟수를 보여 주세요. 키와 요청 횟수는 시연 창과 기본 실습 창에서 별도로 관리합니다. 연습에서 모델 성능을 비교할 수는 없습니다.
+
+### 터미널에서 같은 시연 하기
+
+앱의 **명령 복사**를 쓰거나 아래를 따라 하세요. macOS의 새 zsh 터미널 하나에서 저장소 루트부터 순서대로 실행합니다. 아래 예시는 Python 3.12를 씁니다. 다른 버전은 설치한 3.10 이상의 실행 파일명으로 바꾸세요.
+
+```zsh
+PROJECT="$PWD"
+SAMPLE=$(mktemp -d) && git clone -q --no-hardlinks . "$SAMPLE" && cd "$SAMPLE"
+git rev-parse --show-toplevel
+python3.12 main.py both --dry-run
+
+[[ "$PWD" == "$SAMPLE" ]] && sed -i '' '/"--max-lines",/s/default=200,/default=100,/' main.py
+git status --short
+git --no-pager diff -- main.py
+[[ "$PWD" == "$SAMPLE" ]] && git add -- main.py
+git --no-pager diff --cached -- main.py
+python3.12 main.py both --safe-mode --dry-run
+```
+
+**키 없는 연습**은 같은 사본에서 아래 세 명령으로 진행합니다.
+
+```zsh
+python3.12 demo/rehearse.py commit --convention team
+python3.12 demo/rehearse.py pr --convention team
+python3.12 demo/rehearse.py both -model gpt-5.4-nano -temperature 0.7 -max-tokens 1200 --convention team
+```
+
+**실제 API**는 변경 내용을 검토한 뒤 키 입력 명령을 먼저 한 줄만 실행하세요. 입력한 키는 터미널에 보이지 않습니다.
+
+```zsh
+read -rs "AI_API_KEY?OpenAI API key: " && export AI_API_KEY
+```
+
+필요한 명령만 실행하세요. 각 명령은 최대 한 번 요청합니다.
+
+```zsh
+[[ "$PWD" == "$SAMPLE" ]] && python3.12 main.py commit --convention team
+[[ "$PWD" == "$SAMPLE" ]] && python3.12 main.py pr --convention team
+[[ "$PWD" == "$SAMPLE" ]] && python3.12 main.py both -model gpt-5.4-nano -temperature 0.7 -max-tokens 1200 --convention team
+```
+
+**오류와 형식 검사**에서 첫 명령의 키 누락 오류는 의도한 결과입니다. 사본의 도움말에서 100줄을 확인한 뒤 기본값 200줄을 전제로 하는 회귀 검사는 원본에서 실행합니다. 마지막 두 명령의 해시가 같으면 현재 커밋이 GitHub main에 반영된 상태입니다.
+
+```zsh
+env -u AI_API_KEY python3.12 main.py commit
+echo $?
+env -u AI_API_KEY python3.12 -m unittest -v tests.test_cli.RequestTests.test_http_errors tests.test_cli.RequestTests.test_network_errors
+python3.12 main.py --help | grep -A1 'max-lines MAX_LINES' | tail -2
+(cd "$PROJECT" && env -u AI_API_KEY python3.12 -m unittest -v tests.test_drafts tests.test_safety tests.test_cli.RequestTests.test_truncated_response_is_not_retried)
+unset AI_API_KEY
+cd "$PROJECT"
+git status --short --branch
+git rev-parse HEAD
+git ls-remote origin refs/heads/main
+```
+
+앱이 만든 사본은 단계가 끝나면 삭제됩니다. 직접 복제한 사본은 `echo "$SAMPLE"`로 경로를 확인하고 필요 없을 때 해당 임시 폴더만 지우세요.
+
+## 기본 실습과 고급 실습
+
+직접 코드를 편집하고 싶다면 아래 **기본 실습**을 사용하세요. [고급 실습](../README.md#고급-실습--직접-편집과-두-요청-비교)은 다른 저장소를 연결하거나 평가 1-6의 두 요청을 동시에 실행해 수치를 기록할 때 사용합니다.
 
 ## 0. 발표 전에 준비하기
 

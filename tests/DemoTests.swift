@@ -4,6 +4,7 @@ import AppKit
 @main
 struct DemoTests {
     @MainActor static func main() async throws {
+        try await Task.detached { try checkCommands() }.value
         let lab = Lab()
         await lab.setup()
         defer { lab.cleanup() }
@@ -46,5 +47,29 @@ struct DemoTests {
         let restored = try String(contentsOf: sample.file, encoding: .utf8)
         precondition(restored == sample.baseline)
         print("PASS  외부 저장 감지 · 이전 결과 폐기 · 복원 · 원본 쓰기 방지")
+    }
+
+    static func checkCommands() throws {
+        let checks: [(DemoStep, [String])] = [
+            (.clean, ["변경 사항이 없습니다", "API 요청 시도 0회"]),
+            (.diff, [" M main.py", "default=200,", "default=100,"]),
+            (.preview, ["선택 범위 · 스테이징", "파일 1/1개", "API 요청 시도 0회"]),
+            (.commit, ["Commit Message", "100줄", "외부 전송 0회"]),
+            (.pr, ["PR Title", "PR Body", "## Why\n- ", "## What\n- ", "## How to Test\n- "]),
+            (.both, ["Commit Message", "PR Title", "PR Body"]),
+            (.failure, ["AI_API_KEY", "종료 코드 1", "API 요청 시도 0회", "OK"]),
+            (.verify, ["test_commit_lengths", "test_pr_lengths", "OK"])
+        ]
+        for (step, required) in checks {
+            let output = try step.run()
+            guard required.allSatisfy(output.contains) else { throw LabError(step.title + "\n" + output) }
+            if step == .pr { precondition(!output.contains("Commit Message")) }
+            if step == .commit { precondition(!output.contains("PR Title")) }
+            if step.generates {
+                precondition(step.commands(live: true).contains("main.py " + step.args))
+                precondition(step.commands(live: false).contains("demo/rehearse.py " + step.args))
+            }
+        }
+        print("PASS  현장 시연 · Git 사본 · commit / pr / both · 오류 처리 · 형식 검증 · 외부 전송 0회")
     }
 }

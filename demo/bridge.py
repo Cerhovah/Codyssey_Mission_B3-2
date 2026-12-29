@@ -58,9 +58,9 @@ def rehearsal(data, temperature, tokens):
             before, after = (int(match[1]) for match in matches)
             title = (f"feat: 기본 분석 범위를 {after}줄로 조정" if temperature < 0.8
                      else f"feat: 안전 모드에서 읽을 diff 기본 한도를 {after}줄로 변경")
-            change = f"--max-lines 기본값을 {before}에서 {after}로 변경합니다."
+            change = f"--max-lines 기본값을 {before}줄에서 {after}줄로 변경합니다."
             why = "안전 모드에서 한 번에 분석하는 변경량을 조절합니다."
-            test = f"python main.py --help 실행 → --max-lines 기본값 {after} 표시"
+            test = f"{Path(sys.executable).name} main.py --help 실행 → --max-lines 기본값 {after} 표시"
     draft = {"summary": change, "commit": {"title": title, "changes": [change]},
              "pr": {"title": title, "why": [why], "what": [change], "how_to_test": [test]}}
     return json.dumps({"choices": [{"finish_reason": "stop",

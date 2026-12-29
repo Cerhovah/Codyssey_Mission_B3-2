@@ -21,20 +21,21 @@ fi
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 # 시연 도중 편집한 Python 코드는 diff로만 읽고, 실행에는 시작 시점의 모듈을 사용한다.
-mkdir "$work/demo"
+mkdir "$work/demo" "$work/tests"
+cp tests/{__init__,test_cli,test_drafts,test_safety}.py "$work/tests/"
 cp main.py changes.py api.py safety.py drafts.py "$work/"
-cp demo/{bridge.py,live.py,Live.html,live.js,live.css} "$work/demo/"
+cp demo/{bridge.py,rehearse.py,live.py,Live.html,live.js,live.css} "$work/demo/"
 compiler=(env -u AI_API_KEY xcrun swiftc -swift-version 5 -target "$(uname -m)-apple-macosx13.0" demo/Bridge.swift)
 echo 'ai-gitgen 실습을 준비합니다. 첫 빌드에는 시간이 걸릴 수 있습니다.'
 case "${1:-}" in
-    '') "${compiler[@]}" demo/{LiveDemo,Diagram,Showcase}.swift -o "$work/ai-gitgen" ;;
+    ''|--demo) "${compiler[@]}" demo/{LiveDemo,Diagram,Commands,Showcase}.swift -o "$work/ai-gitgen" ;;
     --advanced) "${compiler[@]}" demo/advanced/Showcase.swift -o "$work/ai-gitgen" ;;
     --check)
         unset AI_API_KEY
         "${compiler[@]}" -typecheck demo/advanced/Showcase.swift
         "${compiler[@]}" tests/AdvancedTests.swift -o "$work/advanced-check"
         "$work/advanced-check"
-        "${compiler[@]}" -D CHECK demo/{LiveDemo,Diagram,Showcase}.swift tests/DemoTests.swift -o "$work/ai-gitgen" ;;
-    *) echo '사용법  ./Demo.command [--advanced | --check]' >&2; exit 2 ;;
+        "${compiler[@]}" -D CHECK demo/{LiveDemo,Diagram,Commands,Showcase}.swift tests/DemoTests.swift -o "$work/ai-gitgen" ;;
+    *) echo '사용법  ./Demo.command [--demo | --advanced | --check]' >&2; exit 2 ;;
 esac
-"$work/ai-gitgen"
+"$work/ai-gitgen" "$@"
