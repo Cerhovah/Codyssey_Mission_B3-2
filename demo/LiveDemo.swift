@@ -36,6 +36,7 @@ struct Options: Equatable {
 struct Reply: Decodable {
     var baseline: String?
     var log: String?
+    var staged: Bool?
     var data: Snapshot?
     var attempted: Bool?
     var error: String?
@@ -56,27 +57,14 @@ struct Request: Encodable {
     var tokens: Int?
 
     func run() throws -> Reply {
-        let process = Process()
-        let input = Pipe(), output = Pipe()
-        var env = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("GIT_") }
-        env.removeValue(forKey: "AI_API_KEY")
-        env["GIT_CONFIG_NOSYSTEM"] = "1"
-        env["GIT_CONFIG_GLOBAL"] = "/dev/null"
-        guard let python = env["DEMO_PYTHON"] else { throw LabError("Demo.command로 실행하세요.") }
-        process.environment = env
-        process.executableURL = URL(fileURLWithPath: python)
-        process.arguments = ["-I", env["DEMO_BRIDGE"] ?? "demo/bridge.py"]
-        process.standardInput = input
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        let body = try JSONEncoder().encode(self)
-        try process.run()
-        // 키와 변경 내용은 명령줄이나 임시 파일에 남기지 않는다.
-        try input.fileHandleForWriting.write(contentsOf: body)
-        try input.fileHandleForWriting.close()
-        let result = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0, let reply = try? JSONDecoder().decode(Reply.self, from: result)
+        guard let python = ProcessInfo.processInfo.environment["DEMO_PYTHON"] else {
+            throw LabError("Demo.command로 실행하세요.")
+        }
+        let root = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
+        let bridge = Bridge(root: root, python: URL(fileURLWithPath: python))
+        let repo = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let result = try bridge.run(JSONEncoder().encode(self), in: repo, mode: .guided)
+        guard let reply = try? JSONDecoder().decode(Reply.self, from: result)
         else { throw LabError("Python 실행 실패 · 터미널에서 ./Demo.command --check 를 실행하세요.") }
         return reply
     }
@@ -128,6 +116,7 @@ final class Lab: ObservableObject {
     @Published private(set) var workspace = false
     @Published private(set) var snapshot: Snapshot?
     @Published private(set) var log = ""
+    @Published private(set) var staged = false
     @Published private(set) var live = false
     @Published private(set) var automatic = true
     @Published private(set) var busy = false
@@ -145,7 +134,7 @@ final class Lab: ObservableObject {
     private var scanning = false
     var folder: URL? { workspace ? root : practice?.folder }
     var scope: String {
-        if log.contains("선택 범위 · 스테이징") { return "스테이징" }
+        if staged { return "스테이징" }
         return snapshot == nil ? "대기 중" : "작업 폴더"
     }
     var canRun: Bool { snapshot != nil && !busy && settings.limit != nil }
@@ -193,6 +182,7 @@ final class Lab: ObservableObject {
         b = nil
         compare = false
         log = ""
+        staged = false
         problem = ""
         waiting = false
         deadline = nil
@@ -223,6 +213,7 @@ final class Lab: ObservableObject {
                 }
             }
             log = reply.log ?? ""
+            staged = reply.staged ?? false
             problem = reply.error ?? ""
         }
         if let deadline, Date() >= deadline, canRun {

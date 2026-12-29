@@ -35,10 +35,11 @@ def setup(folder):
 
 def preview():
     log = io.StringIO()
+    report = {}
     with redirect_stderr(log):
-        body = main.prepare(main.options(["both", "--convention", "team", "--dry-run"]))
+        body = main.prepare(main.options(["both", "--convention", "team", "--dry-run"]), report)
     data = json.loads(json.loads(body)["messages"][1]["content"]) if body else None
-    return {"data": data, "log": log.getvalue().strip()}
+    return {"data": data, "log": log.getvalue().strip(), "staged": report.get("staged", False)}
 
 
 def rehearsal(data, temperature, tokens):

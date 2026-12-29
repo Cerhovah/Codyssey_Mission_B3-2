@@ -1,10 +1,12 @@
 # 보너스 과제 검증 기록
 
+> 초기 CLI 제출 시점의 기록입니다. 이후 추가한 Swift 라이브 시연과 A/B 비교 방법은 [현재 실행 안내](../README.md#swift-실시간-실습)에서 확인하세요. 아래의 저장된 초안은 파라미터 비교 결과가 아닙니다.
+
 [README](../README.md) · [터미널 기록과 화면 8장](terminal.md) · [코드 리뷰 10문답](review.md) · [실제 PR #3](https://github.com/Cerhovah/Codyssey_Mission_B2-1/pull/3)
 
 | 항목 | 확인한 결과 | 증빙 |
 | --- | --- | --- |
-| 필수 기능 | Python 3.12.13 · Swift 실습 연동 후 43개 통과, 실패 0개 | [추가 검사](#생성-옵션과-응답-검증) · [최초 36개 검사 화면](screenshots/tests.png) |
+| 필수 기능 | Python 3.12.13 · Swift 실습 연동 후 51개 통과, 실패 0개 | [추가 검사](#생성-옵션과-응답-검증) · [최초 36개 검사 화면](screenshots/tests.png) |
 | ① 이전 미션 | 오류 재현 및 수정, PR #3 등록, 테스트 59개와 실행 시나리오 8개 통과 | [수정 전후](screenshots/csv.png) · [GitHub 화면](screenshots/github-pr.png) |
 | ② 팀 컨벤션 | 커밋 10건과 PR 2건 조사, 같은 변경으로 기본·팀 커밋과 팀 PR 생성 | [커밋 비교](screenshots/commit.png) · [PR 초안](drafts/pr-team.txt) |
 | ③ 안전 모드 | 합성 12파일을 모의 전송 직전에 확인. 가짜 토큰이 두 모드 모두 0개 남음 | [비교 수치](#3-안전-모드-비교) |
@@ -216,7 +218,7 @@ python -m unittest discover -v
 
 ### 생성 옵션과 응답 검증
 
-Python 3.12.13에서 기존 36개에 아래 [CLI 테스트](../tests/test_cli.py) 3개와 [Swift 연동용 Python 테스트](../tests/test_bridge.py) 4개를 추가해 총 43개가 통과했습니다. 임시 Git 저장소와 모의 HTTPS 연결을 사용하므로 API 키나 외부 전송이 필요 없습니다.
+Python 3.12.13에서 기존 36개에 아래 [CLI 테스트](../tests/test_cli.py) 3개와 [Swift 연동용 Python 테스트](../tests/test_bridge.py) 4개, [고급 실습 테스트](../tests/test_live.py) 8개를 추가해 총 51개가 통과했습니다. 임시 Git 저장소와 모의 HTTPS 연결을 사용하므로 API 키나 외부 전송이 필요 없습니다.
 
 ```bash
 python -m unittest -v \

@@ -56,7 +56,9 @@ how_to_test에는 실행 조건과 기대 결과를 '조건 → 기대 결과' �
 
 
 def send(body, key):
-    connection = http.client.HTTPSConnection("api.openai.com", timeout=30)
+    connection = http.client.HTTPSConnection(
+        "api.openai.com", timeout=30
+    )
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     try:
         connection.request("POST", "/v1/chat/completions", body.encode("utf-8"), headers)

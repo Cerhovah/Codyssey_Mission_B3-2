@@ -5,7 +5,7 @@ cd "${0:A:h}"
 unset DEMO_PYTHON
 export PATH="$PWD/.venv/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 for candidate in python python3 python3.{14..10}; do
-    if command -v "$candidate" >/dev/null && "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
+    if command -v "$candidate" >/dev/null && "$candidate" -I -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
         export DEMO_PYTHON="$(command -v "$candidate")"
         break
     fi
@@ -23,14 +23,18 @@ trap 'rm -rf -- "$work"' EXIT
 # 시연 도중 편집한 Python 코드는 diff로만 읽고, 실행에는 시작 시점의 모듈을 사용한다.
 mkdir "$work/demo"
 cp main.py changes.py api.py safety.py drafts.py "$work/"
-cp demo/bridge.py "$work/demo/"
-export DEMO_BRIDGE="$work/demo/bridge.py"
-extra=()
-case "${1:-}" in
-    '') ;;
-    --check) unset AI_API_KEY; extra=(-D CHECK tests/DemoTests.swift) ;;
-    *) echo '사용법  ./Demo.command [--check]' >&2; exit 2 ;;
-esac
+cp demo/{bridge.py,live.py,Live.html,live.js,live.css} "$work/demo/"
+compiler=(env -u AI_API_KEY xcrun swiftc -swift-version 5 -target "$(uname -m)-apple-macosx13.0" demo/Bridge.swift)
 echo 'ai-gitgen 실습을 준비합니다. 첫 빌드에는 시간이 걸릴 수 있습니다.'
-env -u AI_API_KEY xcrun swiftc -target "$(uname -m)-apple-macosx13.0" demo/*.swift "${extra[@]}" -o "$work/ai-gitgen"
+case "${1:-}" in
+    '') "${compiler[@]}" demo/{LiveDemo,Diagram,Showcase}.swift -o "$work/ai-gitgen" ;;
+    --advanced) "${compiler[@]}" demo/advanced/Showcase.swift -o "$work/ai-gitgen" ;;
+    --check)
+        unset AI_API_KEY
+        "${compiler[@]}" -typecheck demo/advanced/Showcase.swift
+        "${compiler[@]}" tests/AdvancedTests.swift -o "$work/advanced-check"
+        "$work/advanced-check"
+        "${compiler[@]}" -D CHECK demo/{LiveDemo,Diagram,Showcase}.swift tests/DemoTests.swift -o "$work/ai-gitgen" ;;
+    *) echo '사용법  ./Demo.command [--advanced | --check]' >&2; exit 2 ;;
+esac
 "$work/ai-gitgen"

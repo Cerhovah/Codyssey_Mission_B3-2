@@ -43,8 +43,10 @@ def options(argv):
     return args
 
 
-def prepare(args):
+def prepare(args, report=None):
     changes = read_status()
+    if report is not None:
+        report.update(changed=len(changes), untracked=sum(c.status == "??" for c in changes))
     if not changes:
         info("변경 사항이 없습니다")
         return None
@@ -56,6 +58,8 @@ def prepare(args):
     selected, staged, unstaged = select(changes)
     if any(c.status == "??" for c in changes):
         info("미추적 파일은 제외합니다. 필요하면 직접 git add -- <파일> 후 다시 실행하세요.")
+    if report is not None:
+        report.update(selected=len(selected), staged=staged, unstaged=unstaged)
     if not selected:
         return None
 
@@ -66,6 +70,8 @@ def prepare(args):
         info("안전 모드 OFF · 이메일과 전화번호가 전송될 수 있습니다.")
 
     files, reasons = clean_files(selected, staged, args.safe_mode)
+    if report is not None:
+        report.update(excluded=dict(Counter(reasons)))
     for reason, count in Counter(reasons).items():
         info(f"{reason} 제외 {count}개")
     if not files:
@@ -83,6 +89,8 @@ def prepare(args):
     info("분석 대상 · " + ", ".join(repr(mask(f["path"], True)) for f in included))
     info(f"파일 {len(included)}/{len(files)}개 · 전체 {lines}/{total}줄 · "
          f"마스킹 {body.count(MASK)}건 · 요청 본문 {len(body)}자")
+    if report is not None:
+        report.update(lines=lines, total=total, masks=body.count(MASK), partial=data["partial"])
     if data["partial"]:
         info(f"부분 요약 · 제한으로 파일 {len(files)-len(included)}개, 총 {total-lines}줄 제외")
     if not included:
