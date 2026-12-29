@@ -25,7 +25,7 @@ class BridgeTests(GitCase):
         raw = json.loads(answer())
         raw["usage"] = {"completion_tokens": 257}
         self.response.read.return_value = json.dumps(raw).encode()
-        for temp, tokens in [(0.2, 800), (0.9, 800), (0.2, 64)]:
+        for temp, tokens in [(0.2, 800), (0.9, 800), (0.2, 250), (0.2, 64)]:
             result = self.generate(temp, tokens)
             self.assertEqual(result["used"], 257)
             self.assertIn("fix:", result["commit"])
@@ -34,12 +34,12 @@ class BridgeTests(GitCase):
             self.assertEqual(req["temperature"], temp)
             self.assertEqual(req["max_completion_tokens"], tokens)
             self.assertEqual(json.loads(req["messages"][1]["content"]), self.data)
-        self.assertEqual(self.conn.request.call_count, 3)
+        self.assertEqual(self.conn.request.call_count, 4)
 
     def test_offline_and_missing_key_do_not_send(self):
         del os.environ["AI_API_KEY"]
-        self.assertFalse(self.generate(live=False)["attempted"])
-        self.assertIn("잘렸습니다", self.generate(tokens=64, live=False)["error"])
+        with self.assertRaisesRegex(ValueError, "AI_API_KEY"):
+            self.generate(live=False)
         with self.assertRaisesRegex(ValueError, "AI_API_KEY"):
             self.generate()
         self.conn.request.assert_not_called()

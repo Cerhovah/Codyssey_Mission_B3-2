@@ -249,7 +249,7 @@ python -m unittest discover -q
 
 ### Swift 실습 검사
 
-`./Demo.command --check`는 별도 Git 저장소에서 실제 파일 저장과 복원, 개인정보 가리기, 키 누락, 두 옵션의 분리, 배송비 계산을 확인합니다. [Python 검사](../tests/test_lesson.py)는 유료 응답만 격리해 같은 코드가 전달되는지, 인증 실패나 잘린 응답을 그대로 알리는지 확인합니다. 이 검사는 실제 AI가 작성한 문장을 평가하지 않습니다. [현재 시연](live-demo.md)에서는 OpenAI에서 받은 응답만 초안으로 사용합니다.
+`./Demo.command --check`는 키 없이 임시 Git 사본에서 한 줄 수정과 복원, 민감정보 가리기, 키 누락, 인증·연결 오류 처리, 제목과 본문 형식을 검사합니다. [Swift 검사](../tests/DemoTests.swift)에서 두 창의 사본 분리와 비교 옵션을 확인합니다. [Python 검사](../tests/test_bridge.py)에서는 모의 HTTPS 연결로 같은 변경을 보내면서 옵션만 달라지는지 확인합니다. [실제 시연](live-demo.md)의 초안은 OpenAI 응답이 있어야 표시됩니다.
 
 ## 5. 같은 변경으로 재현하기
 

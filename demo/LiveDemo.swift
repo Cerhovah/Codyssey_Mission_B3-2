@@ -1,246 +1,294 @@
 import Foundation
 import Combine
 
-enum Stage: Int, CaseIterable, Identifiable {
-    case edit, input, write, compare, review
-    var id: Int { rawValue }
-    var name: String { ["코드 고치기", "보낼 내용", "AI가 쓴 글", "다시 써 보기", "직접 확인"][id] }
-    var question: String {
-        ["얼마부터 무료배송으로 바꿀까요?", "AI에게 무엇을 보낼까요?", "AI는 이 변경을 어떻게 설명할까요?",
-         "같은 내용을 다르게 쓸 수 있을까요?", "AI가 쓴 대로 배송비가 나올까요?"][id]
+struct PatchFile: Codable, Equatable {
+    let path: String
+    let status: String
+    let diff: [String]
+}
+
+struct Snapshot: Codable, Equatable {
+    let files: [PatchFile]
+    let partial: Bool
+    let why: String
+    var lines: [String] { files.flatMap(\.diff) }
+    var additions: Int { lines.filter { $0.hasPrefix("+") }.count }
+    var deletions: Int { lines.filter { $0.hasPrefix("-") }.count }
+    var masks: Int { lines.joined().components(separatedBy: "[가림]").count - 1 }
+    var newLimit: Int? {
+        guard let file = files.first(where: { $0.path == "main.py" }),
+              let line = file.diff.first(where: { $0.hasPrefix("+") && $0.contains("\"--max-lines\",") }),
+              let part = line.components(separatedBy: "default=").dropFirst().first else { return nil }
+        return Int(part.prefix(while: { $0.isNumber }))
     }
-    var questions: String {
-        ["1-4 · 2-1", "2-2 · 3-3 · 4-2", "1-1 · 1-2 · 1-5 · 1-7 · 3-4",
-         "1-6 · 2-3 · 3-1 · 3-2", "1-3 · 1-4 · 2-4 · 4-1 · 4-3"][id]
+}
+
+struct Options: Equatable {
+    var temperature = 0.2
+    var tokens = "800"
+    var limit: Int? {
+        guard let n = Int(tokens), (1...128000).contains(n) else { return nil }
+        return n
     }
+    var label: String { String(format: "T %.1f   ·   %@ tokens", temperature, tokens) }
 }
 
 struct Reply: Decodable {
-    var before: Int?
-    var current: Int?
-    var diff: String?
-    var safe: [String]?
-    var content: String?
-    var prompt: String?
+    var baseline: String?
+    var log: String?
+    var staged: Bool?
+    var data: Snapshot?
+    var attempted: Bool?
+    var error: String?
     var summary: String?
     var commit: String?
     var title: String?
-    var body: String?
-    var log: String?
-    var error: String?
-    var checks: [String]?
-    var missing: String?
-    var probe: String?
-    var attempts: Int?
-    var changed: Bool { !(diff ?? "").isEmpty }
-    var pr: String { [title, body].compactMap { $0 }.joined(separator: "\n\n") }
-    var changes: [String] {
-        (diff ?? "").components(separatedBy: "\n").filter {
-            $0.hasPrefix("-무료배송") || $0.hasPrefix("+무료배송")
-        }
-    }
-}
-
-struct Settings: Equatable {
-    var temperature = 0.2
-    var tokens = 800
-    var label: String { String(format: "온도 %.1f   ·   최대 %d토큰", temperature, tokens) }
+    var pr: String?
+    var used: Int?
 }
 
 struct Request: Encodable {
     let action: String
-    let before: Int?
-    let current: Int?
-    let amount: Int?
-    let content: String?
-    let key: String
-    let temperature: Double
-    let tokens: Int
+    var folder: String?
+    var data: Snapshot?
+    var why: String?
+    var key = ""
+    var live = false
+    var temperature: Double?
+    var tokens: Int?
 
-    func send(in folder: URL) throws -> Reply {
-        let root = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
+    func run() throws -> Reply {
         guard let python = ProcessInfo.processInfo.environment["DEMO_PYTHON"] else {
-            return Reply(error: "Demo.command로 열어 주세요.")
+            throw LabError("Demo.command로 실행하세요.")
         }
+        let root = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
         let bridge = Bridge(root: root, python: URL(fileURLWithPath: python))
-        let bytes = try bridge.run(JSONEncoder().encode(self), in: folder, mode: .guided)
-        return try JSONDecoder().decode(Reply.self, from: bytes)
+        let repo = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let result = try bridge.run(JSONEncoder().encode(self), in: repo, mode: .guided)
+        guard let reply = try? JSONDecoder().decode(Reply.self, from: result)
+        else { throw LabError("Python 실행 실패 · 터미널에서 ./Demo.command --check 를 실행하세요.") }
+        return reply
+    }
+
+    func execute() async -> Reply {
+        do { return try await Task.detached { try run() }.value }
+        catch { return Reply(error: error.localizedDescription) }
+    }
+}
+
+struct LabError: LocalizedError {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
+}
+
+struct ResultCard {
+    let settings: Options
+    let response: Reply
+    let live: Bool
+    let seconds: Double
+}
+
+struct Practice {
+    let folder: URL
+    let baseline: String
+    var file: URL { folder.appendingPathComponent("main.py") }
+    static let original = #""--max-lines", type=int, default=200,"#
+    var line: Int {
+        baseline.components(separatedBy: Self.original)[0].components(separatedBy: "\n").count
+    }
+
+    static func make() async throws -> Practice {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("gitgen-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        let reply = await Request(action: "setup", folder: url.path).execute()
+        guard let base = reply.baseline else {
+            try? FileManager.default.removeItem(at: url)
+            throw LabError(reply.error ?? "실습 준비 실패")
+        }
+        return Practice(folder: url, baseline: base)
+    }
+
+    func edit(_ number: String) throws {
+        guard let value = Int(number), (1...9999).contains(value),
+              baseline.contains(Self.original) else { throw LabError("1~9999 사이의 숫자를 입력하세요.") }
+        if value != 200, try String(contentsOf: file, encoding: .utf8) != baseline {
+            throw LabError("외부 수정이 있습니다. 내용을 확인한 뒤 사본 복원을 선택하세요.")
+        }
+        let updated = baseline.replacingOccurrences(of: Self.original,
+            with: Self.original.replacingOccurrences(of: "200", with: String(value)))
+        try updated.write(to: file, atomically: true, encoding: .utf8)
     }
 }
 
 @MainActor
-final class Lesson: ObservableObject {
-    let folder: URL
-    @Published var stage = Stage.edit
-    @Published var price = ""
-    @Published var key = ProcessInfo.processInfo.environment["AI_API_KEY"] ?? "" {
-        didSet { if stage == .write || stage == .compare { issue = "" } }
-    }
-    @Published var temperature = 0.9
-    @Published var tokens = "250"
-    @Published var changeLength = false
-    @Published private(set) var sample = Reply()
-    @Published private(set) var approved = false
-    @Published private(set) var commit = ""
-    @Published private(set) var original: Reply?
-    @Published private(set) var wording: Reply?
-    @Published private(set) var length: Reply?
-    @Published private(set) var wordingUsed: Settings?
-    @Published private(set) var lengthUsed: Settings?
-    @Published private(set) var review: Reply?
-    @Published private(set) var busy = ""
-    @Published private(set) var issue = ""
+final class Lab: ObservableObject {
+    let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    @Published private(set) var practice: Practice?
+    @Published private(set) var workspace = false
+    @Published private(set) var snapshot: Snapshot?
     @Published private(set) var log = ""
+    @Published private(set) var staged = false
+    @Published private(set) var live = false
+    @Published private(set) var automatic = false
+    @Published private(set) var busy = false
     @Published private(set) var attempts = 0
-    @Published private(set) var lastFailure = ""
-    @Published private(set) var cleanSeen = false
+    @Published private(set) var verified = false
+    @Published private(set) var a: ResultCard?
+    @Published private(set) var b: ResultCard?
+    @Published private(set) var waiting = false
+    @Published var settings = Options()
+    @Published var compare = false
+    @Published var problem = ""
+    private(set) var key = ""
+    @Published var presenting = false
+    @Published var tourIndex = 0
+    @Published var tourResults: [DemoStep: TourResult] = [:]
+    @Published var maskedReason = ""
+    @Published var tourRunning = false
+    @Published var tourPractice: Practice?
 
-    init(folder: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) {
-        self.folder = folder
-    }
-    var ready: Bool { busy.isEmpty }
-    var changed: Bool { sample.changed && Int(price) == sample.current }
-    var result: Reply? { changeLength ? length : wording }
-    var used: Settings? { changeLength ? lengthUsed : wordingUsed }
-    var options: Settings {
-        changeLength ? Settings(tokens: Int(tokens) ?? 0) : Settings(temperature: temperature)
-    }
-    var valid: Bool { (1...128000).contains(options.tokens) && options != Settings() }
-    var difference: String {
-        guard let original, let result, result.title != nil else { return "" }
-        if original.pr == result.pr { return "두 글이 같아요" }
-        let n = result.pr.count - original.pr.count
-        if n == 0 { return "길이는 같고 표현이 달라요" }
-        return n > 0 ? "처음보다 \(n)자 길어요" : "처음보다 \(-n)자 짧아요"
-    }
-    var needsKey: Bool { key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    func accessible(_ page: Stage) -> Bool {
-        switch page {
-        case .edit: return true
-        case .input: return changed
-        case .write: return changed && approved
-        case .compare: return changed && original != nil
-        case .review: return changed && approved
-        }
+    init() {
+        let env = ProcessInfo.processInfo.environment
+        key = (env["AI_API_KEY"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        live = !key.isEmpty
     }
 
-    func go(_ page: Stage) {
-        guard ready, accessible(page) else { return }
-        stage = page
-        issue = ""
+    func recordTourRequest(success: Bool) {
+        attempts += 1
+        verified = success
     }
 
-    private func call(_ action: String, settings: Settings = Settings(), amount: Int? = nil) async -> Reply {
-        let request = Request(action: action, before: sample.before, current: sample.current,
-                              amount: amount, content: sample.content, key: action == "probe" ? "" : key,
-                              temperature: settings.temperature, tokens: settings.tokens)
-        let repo = folder
-        let response: Reply
+    func showTour() {
+        presenting = true
+        waiting = false
+        deadline = nil
+    }
+    private var revision = 0
+    private var deadline: Date?
+    private var scanning = false
+    var folder: URL? { workspace ? root : practice?.folder }
+    var scope: String {
+        if staged { return "스테이징" }
+        return snapshot == nil ? "대기 중" : "작업 폴더"
+    }
+    var canRun: Bool { snapshot != nil && !busy && settings.limit != nil }
+    var last: ResultCard? { b ?? a }
+
+    func setup() async {
+        guard practice == nil else { return }
         do {
-            response = try await Task.detached { try request.send(in: repo) }.value
-        } catch {
-            response = Reply(error: "Python 실행을 마치지 못했어요. Demo.command를 다시 열어 주세요.")
-        }
-        attempts += response.attempts ?? 0
-        if let report = response.log, !report.isEmpty {
-            log += report + "\n"
-            #if !CHECK
-            print(report)
-            fflush(stdout)
-            #endif
-        }
-        if let problem = response.error {
-            issue = problem
-            if (response.attempts ?? 0) > 0 { lastFailure = problem }
-        }
-        return response
+            practice = try await Practice.make()
+        } catch { problem = error.localizedDescription }
     }
 
-    func load(save: Bool = false, restore: Bool = false) async {
-        guard ready else { return }
-        busy = "Git에서 변경을 찾는 중"
-        issue = ""
-        defer { busy = "" }
-        let amount = restore ? sample.before : Int(price)
-        let next = await call(save ? "save" : "open", amount: amount)
-        guard let value = next.current else { return }
-        sample = next
-        if !next.changed { cleanSeen = true }
-        price = String(value)
-        stage = .edit
-        approved = false
-        commit = ""
-        original = nil
-        wording = nil
-        length = nil
-        wordingUsed = nil
-        lengthUsed = nil
-        review = nil
-        lastFailure = ""
-        temperature = 0.9
-        tokens = "250"
-        changeLength = false
+    func cleanup() {
+        if let url = practice?.folder { try? FileManager.default.removeItem(at: url) }
+        if let url = tourPractice?.folder { try? FileManager.default.removeItem(at: url) }
+        tourPractice = nil
+        tourResults.removeAll()
+        practice = nil
+        key = ""
     }
 
-    func protect() async {
-        guard ready, changed else { return }
-        busy = "개인정보를 가리는 중"
-        issue = ""
-        defer { busy = "" }
-        let next = await call("preview")
-        guard next.changed, next.content == sample.content else {
-            if issue.isEmpty { issue = "파일이 달라졌어요. 다시 읽어 주세요." }
+    func switchFolder(_ real: Bool) {
+        workspace = real
+        // 실제 작업 폴더는 첫 전송 전에 항상 사용자가 미리보도록 한다.
+        automatic = false
+        invalidate()
+    }
+
+    func configure(key: String = "", automatic: Bool = false) {
+        verified = false
+        self.key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        live = !self.key.isEmpty
+        self.automatic = live && automatic
+        invalidate()
+    }
+
+    func invalidate() {
+        revision += 1
+        snapshot = nil
+        a = nil
+        b = nil
+        compare = false
+        log = ""
+        staged = false
+        problem = ""
+        waiting = false
+        deadline = nil
+    }
+
+    func edit(_ value: String) {
+        guard !workspace, let practice else { return }
+        do {
+            try practice.edit(value)
+            invalidate()
+        } catch { problem = error.localizedDescription }
+    }
+
+    func scan() async {
+        guard !scanning, let folder else { return }
+        scanning = true
+        defer { scanning = false }
+        let ticket = revision
+        let reply = await Request(action: "preview", folder: folder.path, key: key).execute()
+        guard ticket == revision else { return }
+        if reply.log != log || reply.data != snapshot || reply.error != nil {
+            if snapshot != reply.data || reply.error != nil {
+                invalidate()
+                snapshot = reply.data
+                if automatic && live && !presenting && snapshot != nil {
+                    waiting = true
+                    deadline = Date().addingTimeInterval(1.4)
+                }
+            }
+            log = reply.log ?? ""
+            staged = reply.staged ?? false
+            problem = reply.error ?? ""
+        }
+        if let deadline, Date() >= deadline, canRun {
+            Task {
+                if !self.presenting && self.waiting && self.revision == ticket { await self.generate() }
+            }
+        }
+    }
+
+    func generate() async {
+        guard let snapshot, canRun, !presenting else { return }
+        guard live else {
+            problem = "오른쪽 위에서 API 키를 입력하세요."
             return
         }
-        sample = next
-        approved = true
-    }
-
-    func write() async {
-        guard ready, approved, changed, original == nil else { return }
-        defer { busy = "" }
-        issue = ""
-        if commit.isEmpty {
-            busy = "AI가 커밋 메시지를 쓰고 있어요"
-            let first = await call("commit")
-            guard let message = first.commit else { return }
-            commit = message
+        busy = true
+        waiting = false
+        deadline = nil
+        let ticket = revision, options = settings, started = Date()
+        let request = Request(action: "generate", data: snapshot, key: key, live: live,
+                              temperature: options.temperature, tokens: options.limit)
+        let response = await request.execute()
+        busy = false
+        if response.attempted == true { attempts += 1 }
+        if let log = response.log { print(log); fflush(stdout) }
+        if request.live && request.key == key {
+            verified = response.commit != nil
         }
-        busy = "AI가 PR 설명을 쓰고 있어요"
-        let second = await call("pr")
-        if second.title != nil { original = second }
-    }
-
-    func compare() async {
-        guard ready, changed, original != nil, valid else { return }
-        let setting = options
-        issue = ""
-        busy = "같은 변경으로 PR을 다시 쓰고 있어요"
-        defer { busy = "" }
-        let next = await call("pr", settings: setting)
-        if changeLength {
-            length = next
-            lengthUsed = setting
+        // 전송 중 바뀐 diff, 키, 저장소의 이전 결과는 새 화면에 표시하지 않는다.
+        guard revision == ticket else { return }
+        let result = ResultCard(settings: options, response: response, live: live,
+                                seconds: Date().timeIntervalSince(started))
+        if a?.response.commit == nil {
+            a = result
         } else {
-            wording = next
-            wordingUsed = setting
+            b = result
+            compare = true
         }
     }
 
-    func testConnection() async {
-        guard ready else { return }
-        busy = "인증 오류 확인 중"
-        defer { busy = "" }
-        let response = await call("probe")
-        lastFailure = response.probe ?? response.error ?? ""
-    }
-
-    func check() async {
-        guard ready, changed else { return }
-        busy = "실제 배송비를 계산하는 중"
-        issue = ""
-        defer { busy = "" }
-        let next = await call("review")
-        if next.checks != nil { review = next }
+    func useB() {
+        guard let b, b.response.commit != nil else { return }
+        a = b
+        self.b = nil
+        settings = b.settings
     }
 }

@@ -3,47 +3,67 @@ import Foundation
 @main
 struct DemoTests {
     @MainActor static func main() async throws {
-        let source = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let repo = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: repo.appendingPathComponent("demo"), withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: repo) }
-        let file = repo.appendingPathComponent("demo/delivery.py")
-        try FileManager.default.copyItem(at: source.appendingPathComponent("demo/delivery.py"), to: file)
-        for args in [["init", "-q", "--template="], ["add", "--", "demo/delivery.py"],
-                     ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "start"]] {
-            let git = Process()
-            git.currentDirectoryURL = repo
-            git.environment = ["GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "PATH": "/usr/bin:/bin"]
-            git.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-            git.arguments = args
-            try git.run()
-            git.waitUntilExit()
-            precondition(git.terminationStatus == 0)
+        let lab = Lab()
+        await lab.setup()
+        defer { lab.cleanup() }
+        guard let sample = lab.practice else { throw LabError(lab.problem) }
+        await lab.scan()
+        precondition(!lab.presenting && !lab.live && lab.snapshot == nil && lab.log.contains("변경 사항이 없습니다"))
+        lab.edit("100")
+        await lab.scan()
+        guard let snapshot = lab.snapshot else { throw LabError(lab.problem) }
+        precondition(snapshot.additions == 1 && snapshot.deletions == 1 && snapshot.newLimit == 100)
+        await lab.generate()
+        precondition(!lab.waiting && lab.a == nil && lab.problem.contains("키") && lab.attempts == 0)
+        print("PASS  한 줄 수정 · 200 → 100 · 키 없이 생성 차단")
+
+        lab.showTour()
+        precondition(lab.presenting && DemoStep.allCases.count == 11)
+        let checks: [(DemoStep, [String])] = [
+            (.clean, ["변경 사항이 없습니다", "API 요청 시도 0회"]),
+            (.edit, ["default=200,", "default=100,"]),
+            (.status, [" M main.py"]),
+            (.diff, ["마스킹 2건", "API 요청 시도 0회"]),
+            (.missing, ["AI_API_KEY", "API 요청 시도 0회"]),
+            (.rules, ["test_commit_lengths", "test_pr_lengths", "OK"]),
+            (.review, ["--max-lines", "100"])
+        ]
+        for (step, required) in checks {
+            await lab.tourStep(step)
+            guard let result = lab.tourResults[step], result.success, required.allSatisfy(result.text.contains)
+            else { throw LabError(step.info.name + "\n" + (lab.tourResults[step]?.text ?? "")) }
         }
-        let lesson = Lesson(folder: repo)
-        await lesson.load()
-        precondition(lesson.cleanSeen && lesson.log.contains("변경 사항이 없습니다"))
-        let before = lesson.price
-        lesson.price = before == "20000" ? "19000" : "20000"
-        await lesson.load(save: true)
-        precondition(lesson.changed && lesson.sample.changes.count == 2)
-        lesson.go(.input)
-        await lesson.protect()
-        precondition(lesson.approved && lesson.sample.safe?.filter { $0.contains("[가림]") }.count == 2)
-        lesson.go(.write)
-        await lesson.write()
-        precondition(lesson.issue.contains("AI_API_KEY") && lesson.original == nil && lesson.commit.isEmpty)
-        lesson.temperature = 0.8
-        precondition(lesson.options == Settings(temperature: 0.8, tokens: 800))
-        lesson.changeLength = true
-        lesson.tokens = "64"
-        precondition(lesson.options == Settings(temperature: 0.2, tokens: 64))
-        lesson.go(.review)
-        await lesson.check()
-        precondition(lesson.review?.checks?.first == "25,000원 주문 → 배송비 0원")
-        precondition(lesson.attempts == 0 && lesson.review?.missing?.contains("AI_API_KEY") == true)
-        await lesson.load(save: true, restore: true)
-        precondition(lesson.price == before && !lesson.sample.changed && !lesson.approved)
-        print("PASS  실제 파일 저장 · Git · 개인정보 가림 · 키 누락 · 옵션 분리 · 배송비 확인 · 원래대로")
+        precondition(lab.maskedReason == "[가림] [가림]")
+        guard let tour = lab.tourPractice else { throw LabError("시연 사본 없음") }
+        precondition(tour.folder != sample.folder && lab.snapshot == snapshot)
+        let errors = try await Task.detached { try DemoStep.missing.run(in: tour, checkErrors: true) }.value
+        precondition(errors.success && errors.text.contains("test_http_errors") && errors.text.contains("test_network_errors"))
+        for step in [DemoStep.commit, .pr, .temperature, .tokens] {
+            precondition(step.paid)
+            let result = try await Task.detached { try step.run(in: tour) }.value
+            precondition(!result.success && !result.attempted && result.text.contains("AI_API_KEY"))
+        }
+        precondition(DemoStep.temperature.args == DemoStep.pr.args.map { $0 == "0.2" ? "0.9" : $0 })
+        precondition(DemoStep.tokens.args == DemoStep.pr.args.map { $0 == "800" ? "250" : $0 })
+        await lab.tourStep(.temperature)
+        precondition(lab.tourResults[.temperature]?.text.contains("07") == true)
+        precondition(lab.attempts == 0)
+        lab.presenting = false
+        print("PASS  11단계 · 비교 기준과 옵션 · 외부 전송 0회")
+        let external = sample.baseline.replacingOccurrences(of: "default=200,", with: "default=125,")
+        try external.write(to: sample.file, atomically: true, encoding: .utf8)
+        await lab.scan()
+        precondition(lab.snapshot?.newLimit == 125 && !lab.waiting)
+        lab.settings.tokens = "0"
+        precondition(!lab.canRun)
+        lab.edit("200")
+        await lab.scan()
+        precondition(lab.snapshot == nil)
+        lab.switchFolder(true)
+        lab.edit("100")
+        precondition(!lab.automatic && lab.folder == lab.root)
+        let restored = try String(contentsOf: sample.file, encoding: .utf8)
+        precondition(restored == sample.baseline)
+        print("PASS  외부 저장 감지 · 복원 · 원본 쓰기 방지")
     }
 }
